@@ -39,7 +39,7 @@ param dnsZoneResourceGroupId string
 @description('Resource ID of log-management.')
 param logAnalyticsWorkspaceId string
 
-@description('Object ID of the member, who gets Owner on the workload subscription, Reader on the shared services subscription, and Managed Identity Operator on id-sqlmi-directory. Empty: skipped.')
+@description('Object ID of the member, who gets Owner on the workload subscription, Reader on the shared services subscription, Managed Identity Operator on id-sqlmi-directory, and Log Analytics Contributor on log-management. Empty: skipped.')
 param memberPrincipalId string = ''
 
 @description('Monthly budget on the workload subscription, in the billing currency.')
@@ -126,6 +126,14 @@ module firewallRules 'modules/firewall-rules.bicep' = {
 module sqlMiIdentityOperator 'modules/sqlmi-identity-operator.bicep' = if (!empty(memberPrincipalId)) {
   scope: resourceGroup(sharedSubscriptionId, 'rg-management')
   name: 'vending-sqlmi-identity-${memberIndex}'
+  params: {
+    memberPrincipalId: memberPrincipalId
+  }
+}
+
+module logAnalyticsContributor 'modules/log-analytics-contributor.bicep' = if (!empty(memberPrincipalId)) {
+  scope: resourceGroup(sharedSubscriptionId, 'rg-management')
+  name: 'vending-log-analytics-${memberIndex}'
   params: {
     memberPrincipalId: memberPrincipalId
   }

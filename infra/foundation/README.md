@@ -102,7 +102,7 @@ The DeployIfNotExists assignments have system-assigned identities. The private D
 | `MemberIndex` | `1` | `n >= 1`: for `1..255`, spoke `10.20.n.0/24` and datacenter `10.10.n.0/24`; for `256+`, `10.(191 + floor(n/256)).(n%256).0/24` and `10.(127 + floor(n/256)).(n%256).0/24` |
 | `Location` | `swedencentral` | |
 | `MgPrefix` | `mg-factory` | As passed to ALZ-lite |
-| `MemberPrincipalId` | empty | The member's object ID, who gets workload Owner, direct shared-services Reader, and Managed Identity Operator on `id-sqlmi-directory`. When supplied, vending requires their kit management-group Reader access to come from the foundation group |
+| `MemberPrincipalId` | empty | The member's object ID, who gets workload Owner, direct shared-services Reader, Managed Identity Operator on `id-sqlmi-directory`, and Log Analytics Contributor on `log-management`. When supplied, vending requires their kit management-group Reader access to come from the foundation group |
 | `ReaderGroupId` | empty | The foundation reader group's Entra object ID. Required for foundation apply and for vending with a member principal |
 | `BudgetAmount` | `500` | A month, in the billing currency |
 | `BudgetEmail` | — | Alert at 80% of actual cost |
@@ -126,7 +126,7 @@ What it deploys:
 | Shared services subscription | Reader for the member (if `-MemberPrincipalId` is set) |
 | Workload subscription | Owner for the member; budget `budget-factory-workload`; Defender for Cloud on Foundational CSPM only (unless `-SkipDefender`) |
 
-The platform lead runs vending serially because each run updates `afwp-hub`. Workload Owner, direct shared-subscription Reader and Managed Identity Operator on `id-sqlmi-directory` are unchanged. The foundation reader group grants control-plane Reader at `<MgPrefix>` and every current or future descendant subscription, including other members' workloads. It grants no data access or rights at Tenant Root. Use only a dedicated lab hierarchy. `/apex-adapt-archetype` can discover policies at kit scopes, but policies above `<MgPrefix>` may still report `PARTIAL`.
+The platform lead runs vending serially because each run updates `afwp-hub`. Workload Owner, direct shared-subscription Reader, Managed Identity Operator on `id-sqlmi-directory` and Log Analytics Contributor on `log-management` are unchanged. The foundation reader group grants control-plane Reader at `<MgPrefix>` and every current or future descendant subscription, including other members' workloads. It grants no data access or rights at Tenant Root. Use only a dedicated lab hierarchy. `/apex-adapt-archetype` can discover policies at kit scopes, but policies above `<MgPrefix>` may still report `PARTIAL`.
 
 ### Prepare and sync the reader group
 
