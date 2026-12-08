@@ -16,10 +16,11 @@ log-management) and prints what it found. Then it:
   egress on the NAT gateway;
 - adds rule collection group rcg-member-n to afwp-hub;
 - verifies the member's foundation group Reader at <MgPrefix>, then gives the member workload Owner,
-  shared-services Reader and Managed Identity Operator on id-sqlmi-directory if -MemberPrincipalId is set, adds a monthly
+  shared-services Reader, Managed Identity Operator on id-sqlmi-directory, and Log Analytics Contributor
+  on log-management if -MemberPrincipalId is set, adds a monthly
   budget with an alert at 80%, and sets Defender for Cloud to Foundational CSPM only (unless -SkipDefender).
 The platform lead runs it for every member, because it writes to the shared services subscription;
-members get only the Reader and Managed Identity Operator grants above. It needs Owner at the Tenant Root management group. Run it after the
+members get only the Reader, Managed Identity Operator and Log Analytics Contributor grants above. It needs Owner at the Tenant Root management group. Run it after the
 datacenter exists, and again after any datacenter redeploy, which resets the datacenter's DNS servers
 and route table. A re-run converges. Use -WhatIf to see the changes without deploying.
 .PARAMETER WorkloadSubscriptionId
