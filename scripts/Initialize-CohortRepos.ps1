@@ -4,12 +4,13 @@
 .SYNOPSIS
 Creates private student repositories from a pre-imported template repository and generates git-ignored student handoff cards.
 .DESCRIPTION
-For the lead-provisioned cohort path (Path B), stamps out one private student repository per roster member from a template
-repository that already has the Partner Modernization Factory kit imported, grants coaches pull access and attendees push
-(Write, never admin) access with zero Member pipelines on student repositories, optionally pushes each member's
-test-datacenter.txt readiness evidence from the lead pipeline run, and writes git-ignored handoff cards under
-.local/handoff/member-<index>.md. Re-running converges idempotently and refuses to touch any public or unrelated existing
-repository. Never prints tenant or subscription GUIDs to the console.
+For the lead-provisioned cohort path (Path B), stamps out one private student repository per roster member from a clean
+template repository that already has the Partner Modernization Factory kit imported (with factory/, .apex/defaults.json,
+.github/copilot/settings.json, and optionally .devcontainer/devcontainer.json via Import-Kit.ps1 -IncludeDevContainer),
+grants coaches pull access and attendees push (Write, never admin) access with zero Member pipelines on student repositories,
+optionally pushes each member's test-datacenter.txt readiness evidence from the lead pipeline run, and writes git-ignored
+handoff cards under .local/handoff/member-<index>.md. Re-running converges idempotently and refuses to touch any public or
+unrelated existing repository. Never prints tenant or subscription GUIDs to the console.
 .PARAMETER RosterPath
 Path to the cohort roster file (.json or .csv). Supports keys or columns: index / Member index,
 subscriptionId / Workload subscription ID, memberPrincipalId / Entra object ID, budgetEmail / Budget email, plus optional
@@ -292,6 +293,7 @@ else {
 
 $requiredTemplateFiles = @(
     'factory/scripts/Initialize-Settings.ps1',
+    '.apex/defaults.json',
     'app/ContosoUniversity/ContosoUniversity.csproj',
     '.github/workflows/platform.yml',
     'infra/bicep/university/azure.yaml'
@@ -475,6 +477,15 @@ foreach ($member in $targetMembers) {
             ""
             '```powershell'
             $initCmd
+            '```'
+            ""
+            "## Install the APEX plugin (vNext)"
+            ""
+            "Install ``apex@apex-plugins`` once in GitHub Copilot CLI (shared with VS Code and Copilot App), then verify with ``/apex-health``:"
+            ""
+            '```powershell'
+            'copilot plugin marketplace add jonathan-vella/apex-plugins'
+            'copilot plugin install apex@apex-plugins'
             '```'
         ) -join "`n"
         "$handoffContent`n" | Set-Content -Path $handoffFile -Encoding utf8NoBOM

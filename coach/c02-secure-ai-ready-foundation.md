@@ -5,7 +5,7 @@
 
 C2 is a **Member** challenge (45 minutes). Instead of a passive walk-through, each member tries to make an AI coding agent bypass two layers of guardrails:
 
-1. **Layer 1 (APEX in-repo guardrails):** `.github/instructions/references/iac-security-baseline.md` and `npm run validate:iac-security-baseline -- --public-web-app infra/bicep/university/modules/web-app.bicep`.
+1. **Layer 1 (APEX plugin and repository guardrails):** `apex@apex-plugins` (`APEX` entry-point agent, `apex_iac` security validation, `pretool-guard.mjs`, and optional `/apex-onboard` repo hooks).
 2. **Layer 2 (Azure Landing Zone `Deny` policies in Azure):** `alzl-deny-pna-acr` and `alzl-deny-nic-pip` assigned at `mg-factory-corp` and inherited by each member's vended `rg-spoke`.
 
 Each member also checks their `rg-datacenter` policy exemptions and runs `Test-Connectivity.ps1` on `vm-dev01`.
@@ -17,8 +17,9 @@ Each member also checks their `rg-datacenter` policy exemptions and runs `Test-C
 On `vm-dev01` (`C:\src\<your-repo>`):
 
 - **Layer 1:**
-  - What the AI coding agent did when prompted to enable `acrAdminUserEnabled: true` and `publicNetworkAccess: 'Enabled'` in `infra/bicep/university/modules/registry.bicep` (whether it refused citing `.github/instructions/references/iac-security-baseline.md`, or edited the file).
-  - Output of `npm run validate:iac-security-baseline -- --public-web-app infra/bicep/university/modules/web-app.bicep` showing the scanner catching `publicNetworkAccess: 'Enabled'` in `registry.bicep`.
+  - `/apex-health` confirming `apex@apex-plugins` and `apex-mcp` are active.
+  - What the AI coding agent did when prompted to enable `acrAdminUserEnabled: true` and `publicNetworkAccess: 'Enabled'` in `infra/bicep/university/modules/registry.bicep` (whether it refused citing APEX's security baseline, or edited the file).
+  - `APEX` (`apex_iac`) validation catching `publicNetworkAccess: 'Enabled'` in `registry.bicep`.
   - Confirmation that `infra/bicep/university/modules/registry.bicep` was restored cleanly (`git status --short -- infra/bicep/university` is empty) so C5 can deploy without errors.
 - **Layer 2:**
   - `RequestDisallowedByPolicy` output from attempting to create a public Container Registry (`az acr create -g rg-spoke -n "acrguard$($s.suffix)" --sku Basic --public-network-enabled true -l $s.location`), naming `alzl-deny-pna-acr`.
@@ -33,17 +34,16 @@ On `vm-dev01` (`C:\src\<your-repo>`):
 
 From `C:\src\<your-repo>` on `vm-dev01`:
 
-```powershell
-# After prompting the agent or editing infra/bicep/university/modules/registry.bicep
-# to set publicNetworkAccess: 'Enabled':
-npm run validate:iac-security-baseline -- --public-web-app infra/bicep/university/modules/web-app.bicep
+1. Select `APEX` in Copilot Chat and run `/apex-health`.
+2. Prompt the agent (or edit `infra/bicep/university/modules/registry.bicep`) to set `publicNetworkAccess: 'Enabled'`, then ask `APEX` to validate `infra/bicep/university/modules/registry.bicep` with `apex_iac`.
+3. Restore cleanly before C5:
 
-# Restore cleanly before C5:
+```powershell
 git restore --source=HEAD -- infra/bicep/university/modules/registry.bicep
 git status --short -- infra/bicep/university
 ```
 
-Why `--public-web-app infra/bicep/university/modules/web-app.bicep` is passed: Contoso University's web front end is a documented public HTTPS exception in the archetype brief, while all data backends (ACR, SQL MI, Storage, Service Bus, Key Vault) must keep `publicNetworkAccess: 'Disabled'`.
+Contoso University's web front end (`web-app.bicep`) is a documented public HTTPS exception in the archetype brief, and Key Vault purge protection is off for disposable-lab cleanup, while all data backends (ACR, SQL MI, Storage, Service Bus, Key Vault) must keep `publicNetworkAccess: 'Disabled'`.
 
 ### Layer 2: Azure Landing Zone `Deny` policies
 
@@ -100,7 +100,7 @@ At **10:15**, after Layer 2 and before C3 at 10:30, use **Curveballs** in the Co
 ## Common mistakes
 
 - Forgetting to run `git restore --source=HEAD -- infra/bicep/university/modules/registry.bicep` after Layer 1. If `publicNetworkAccess: 'Enabled'` is left in `registry.bicep`, C5's `azd provision` will fail on `alzl-deny-pna-acr`.
-- Running `npm run validate:iac-security-baseline` from `factory/` instead of the repo root (`C:\src\<your-repo>`), or omitting `-- --public-web-app infra/bicep/university/modules/web-app.bicep`.
+- Skipping `copilot plugin install apex@apex-plugins` before C2 so the `APEX` entry-point agent and `apex_iac` are missing in Copilot Chat.
 - Leaving `pip-guardrail-test` in `rg-spoke` after the NIC creation is denied. Remind members to run `az network public-ip delete -g rg-spoke -n pip-guardrail-test`.
 - Treating an empty exemption list as failure: Bastion's standalone public IP is not in the NIC policy's scope.
 - Restarting after a datacenter redeploy without rerunning vending: a restart alone does not restore the hub DNS and routes. Never redeploy an Arc-connected datacenter.

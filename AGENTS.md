@@ -8,8 +8,8 @@ follow [docs/archive/backlog/AGENTS.md](docs/archive/backlog/AGENTS.md). Pipelin
 
 ## What this repo is
 
-A public template repo for a two-day partner hackathon. Attendees create their own repo from `apex-accelerator`, import
-this kit into `factory/` with `scripts/Import-Kit.ps1`, and deploy and tear down the platform from GitHub Actions. Scope and decisions are in
+A public kit repo for a two-day partner hackathon. Attendees create their own clean private repo, import
+this kit into `factory/` with `scripts/Import-Kit.ps1` (which also writes `.apex/defaults.json` and `.github/copilot/settings.json`), install `apex@apex-plugins`, and deploy and tear down the platform from GitHub Actions. Scope and decisions are in
 [docs/archive/prd.md](docs/archive/prd.md), phases in [docs/archive/roadmap.md](docs/archive/roadmap.md), work items in [docs/archive/backlog](docs/archive/backlog/README.md).
 
 ## Read before you design or sequence anything

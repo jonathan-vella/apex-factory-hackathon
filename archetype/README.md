@@ -13,7 +13,7 @@
 
 ## What this is
 
-An [APEX](https://github.com/jonathan-vella/apex-accelerator) project that designs and deploys the
+An [APEX](https://apexops.pro/) project that designs and deploys the
 private-by-default Azure platform for the modernized Contoso University web app: App Service, a
 container registry, a SQL Managed Instance, Blob storage, Service Bus, Key Vault and Application
 Insights, in a Corp landing zone spoke that already exists (your team lead runs the `vending` stage at T-1). It does not deploy or
@@ -22,12 +22,10 @@ modernize the app itself: that is the separate app- and database-modernization w
 As a member you need only **Deploy it**, **Inputs**, **Cost** and **Public-endpoint exceptions**. The sections
 from **Accepted lab risks and adopter obligations** on are reference for the people who run the kit.
 
-APEX release/commit this project is pinned to: `apex-accelerator` has no tagged releases, so this
-records the commit SHA the archetype was generated with, `c209d8b`. `BRIEF.md`'s Notes section
-names `bc96b7284eb116ab5c2ee71b9ba9510f4c22d99a`, the commit that was current when the brief was
-written; the build tenant's repo was synced to `c209d8b` before the APEX steps ran, so `c209d8b` is
-the one that counts for the original generation. The 2026-10-20 correction (#52, #60) ran in `apex-factory-coe`,
-synced to `jonathan-vella/apex` `c1755e1` (Copilot harness); the project is pinned to `apex-factory-coe` `db65758`.
+Provenance: the archetype was originally generated on APEX commit `c209d8b` (with `BRIEF.md` drafted at
+`bc96b7284eb116ab5c2ee71b9ba9510f4c22d99a`), then regenerated on 2026-10-20 in `apex-factory-coe` (`db65758`,
+synced to `jonathan-vella/apex` `c1755e1`). Attendees now run it with APEX vNext (`apex@apex-plugins` from
+[`jonathan-vella/apex-plugins`](https://github.com/jonathan-vella/apex-plugins)).
 
 **App Service plan `P0v3` VNet integration:** confirmed supported (regional VNet integration is a
 Premium-tier App Service Plan feature, and P0v3 is a Premium v3 SKU); the Bicep wires
@@ -57,11 +55,9 @@ repo and continue from there.
 
 ### With APEX + azd (primary)
 
-1. Create your repo from the [`apex-accelerator`](https://github.com/jonathan-vella/apex-accelerator)
-   template, as described on the site's [Set up your repo](https://factory.apexops.pro/deploy/set-up-your-repo/) page. There's no pinned tag or release: the
-   kit always imports from `main`.
+1. Create a clean private repo as described on the site's [Set up your repo](https://factory.apexops.pro/deploy/set-up-your-repo/) page, and install `apex@apex-plugins` once via GitHub Copilot CLI (`copilot plugin marketplace add jonathan-vella/apex-plugins` and `copilot plugin install apex@apex-plugins`). There's no pinned tag or release: the kit always imports from `main`.
 2. Import this folder into that repo. Members normally don't run this by hand:
-   `scripts/Import-Kit.ps1` (see the site's [Set up your repo](https://factory.apexops.pro/deploy/set-up-your-repo/) page) imports the kit into `factory/` and
+   `scripts/Import-Kit.ps1` (see the site's [Set up your repo](https://factory.apexops.pro/deploy/set-up-your-repo/) page) imports the kit into `factory/`, writes `.apex/defaults.json` and `.github/copilot/settings.json`, and
    then runs this script for them. To redo only the archetype import, run this from your repo root
    on `vm-dev01`:
 
@@ -70,11 +66,9 @@ repo and continue from there.
    ```
 
    This downloads `archetype/` at `-Ref` (default `main`) straight from GitHub (no git clone, no
-   auth needed for the public repo), copies `agent-output/university/`, `infra/bicep/university/` and
+   auth needed for the public repo) and copies `agent-output/university/`, `infra/bicep/university/` and
    `.github/skills/apex-adapt-archetype/` into the matching paths of `-Destination` (default:
-   the current repo), and adds the skill to `EXCLUDE_PATHS` in the destination's
-   `weekly-upstream-sync.yml` so the weekly upstream sync doesn't delete it (`.github/skills/` is
-   otherwise synced wholesale from upstream). It refuses to overwrite an existing `university`
+   the current repo). It refuses to overwrite an existing `university`
    project unless you pass `-Force`, which loses your changes to it. It prints a file count and
    content hash for `infra/bicep/university/` so you can sanity-check the copy (the script's own byte
    check, not APEX's `tree_hash`). Without a repo checked out (for example, to import into another folder), download the
@@ -85,8 +79,8 @@ repo and continue from there.
    ```
 
    Or copy the three paths by hand if you'd rather not run a script from the kit repo.
-3. Run the `/apex-adapt-archetype` skill in VS Code's **built-in agent mode** (not `01-Orchestrator`,
-   which would route on to APEX Deploy), after signing in to both `az` and `azd` (`azd auth login
+3. Run the `/apex-adapt-archetype` skill in VS Code's **built-in agent mode** (not the `APEX` entry-point agent,
+   which would route on to Step 6 Deploy), after signing in to both `az` and `azd` (`azd auth login
    --use-device-code`; `azd` keeps its own sign-in, separate from `az login`). Complete both sign-ins
    with MFA if your tenant enforces MFA on Azure writes and deletes (`RequestDisallowedByPolicy`
    otherwise). It's self-contained:
@@ -105,27 +99,27 @@ repo and continue from there.
    The preview only lists resource types azd has display names for: expect it to omit the SQL
    Managed Instance, the UAMI, role assignments, diagnostic settings and the maintenance schedule
    even though they're all in the template and will be created. It never runs `azd provision`,
-   `azd down`, `07b-Bicep Deploy`, or anything else that writes to Azure: running the deployment
+   `azd down`, APEX Deploy (Step 6), or anything else that writes to Azure: running the deployment
    is the member's own decision. `azd` stores the tenant and subscription IDs it was given in the
    gitignored `.azure/<env>/.env`: expected, not a leak.
 4. Review the preview, then run `azd provision` yourself (from `infra/bicep/university/`, same
    shell session) to deploy. It takes about 20 minutes. The `preprovision`/`postprovision` hooks run `preflight.ps1` and
-   `postdeploy-tests.ps1` automatically. Because `azd` bypasses APEX Deploy (`07b`), which would
+   `postdeploy-tests.ps1` automatically. Because `azd` bypasses APEX Deploy (Step 6), which would
    otherwise write the Step 6 artifact, `postprovision` also runs `write-deployment-summary.ps1`:
    it writes `agent-output/university/06-deployment-summary.md` from the live deployment record
    (name, timing, outcome, resource types/names -- no tenant, subscription or full ARM resource
    ID) and the post-deploy test results, then tries to mark Step 6 complete with `apex-recall`. If
    `apex-recall` isn't on your PATH it still writes the file and prints the command to run
    yourself before As-Built.
-5. Run **As-Built** (agent `08-As-Built`, workflow step 7) to generate
+5. Run **As-Built** (select the `APEX` entry-point agent and run Step 7 As-Built) to generate
    `agent-output/university/07-as-built.md`.
-6. Verify with APEX's `apex-recall` (or its current equivalent) that workflow state shows steps 1-8
+6. Verify with APEX's `apex-recall` (or its current equivalent) that workflow state shows steps 1-7
    complete.
 
 ### With APEX Deploy (optional advanced path)
 
 A member who prefers APEX to drive the deployment itself, instead of azd, can hand off to
-**APEX Deploy** (agent `07b-Bicep Deploy`, workflow step 6) against `infra/bicep/university/`
+**APEX Deploy** (Step 6 via the `APEX` entry-point agent) against `infra/bicep/university/`
 after the governance refresh, the same way the `/apex-adapt-archetype` skill used to. This path
 works, but it is unsupported during the event and coaches do not support it. Use the `azd` path
 above for the hackathon.

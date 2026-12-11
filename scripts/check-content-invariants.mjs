@@ -136,6 +136,14 @@ export async function runChecks(root = defaultRoot) {
       pattern: /apex-factory-(university|archetype|coach)/gi,
       message: "retired multi-repository project name",
     },
+    {
+      pattern: /apex-accelerator/gi,
+      message: "retired apex-accelerator template repository reference",
+    },
+    {
+      pattern: /weekly-upstream-sync/gi,
+      message: "retired weekly-upstream-sync workflow reference",
+    },
   ];
   const failures = [];
 

@@ -19,23 +19,24 @@ Complete this step first. It gives you a private repository with the kit on `mai
 
 ## How you work
 
-- **One repo of your own.** Create a private GitHub repo from the [`apex-accelerator`](https://github.com/jonathan-vella/apex-accelerator) template and use it throughout the event. Use `main` for challenge work. The template supplies the **APEX agents**, which appear in Copilot Chat's agent picker.
+- **One clean repo of your own.** Create a clean private GitHub repo (no template repo required) and use it throughout the event on `main`.
+- **APEX vNext plugin (`apex@apex-plugins`).** Install APEX once via GitHub Copilot CLI (`copilot plugin marketplace add jonathan-vella/apex-plugins` and `copilot plugin install apex@apex-plugins`). VS Code, Copilot CLI, and Copilot App all discover it automatically, exposing the single `APEX` entry-point agent and slash commands (`/apex-onboard`, `/apex-health`, `/apex-start`, `/apex-adapt-archetype`).
 - **Azure Cloud Shell for Step 1.** Import the kit and set up the pipeline in [Azure Cloud Shell](https://shell.azure.com) (PowerShell) in your browser. You get your `vm-dev01` workstation in Step 3 (`T-3`).
-- **One import.** A single command (`Import-Kit.ps1`) copies the kit into `factory/`, pre-populates `factory/evidence/`, and places `app/ContosoUniversity`, `.github/modernization/`, `.github/skills/`, and the CoE archetype (`infra/bicep/university/`) at the repo root.
+- **One import.** A single command (`Import-Kit.ps1`) copies the kit into `factory/`, pre-populates `factory/evidence/`, writes `.apex/defaults.json` and `.github/copilot/settings.json`, and places `app/ContosoUniversity`, `.github/modernization/`, `.github/skills/`, and the CoE archetype (`infra/bicep/university/`) at the repo root. Pass `-IncludeDevContainer` if you also want the optional minimal runtime-only `.devcontainer/devcontainer.json` track (Node 26, Python 3.15 with SQLite FTS5, `az`, `bicep`, `terraform`, `@github/copilot` CLI, and `apex@apex-plugins`).
 - **One workstation (`vm-dev01`) for all challenges.** Once `vm-dev01` is deployed in [Step 3: Datacenter and workstation](../member-steps/#33-set-up-vm-dev01), you clone your repo to `C:\src\<your-repo>` on `main` and run 100% of `C1` to `C10` there.
 - **Working artifacts** live in `factory/evidence/` on `main`. Team deliverables (`C1`, `C4`, `C10`) are committed once in the team/pod lead's repo.
 
 <Diagram
   name="diagram-11-github-repositories"
-  alt="Each member's private repository is created from the public apex-accelerator template. Import-Kit.ps1 copies the published hackathon kit into its factory/ folder and places the app and archetype at the repo root."
-  caption="Your repo comes from the template. Import-Kit.ps1 places factory/, the app and the archetype into that single repo."
+  alt="Each member creates a clean private repository. Import-Kit.ps1 copies the published hackathon kit into its factory/ folder, writes .apex/defaults.json and .github/copilot/settings.json, and places the app and archetype at the repo root."
+  caption="Each member starts from a clean private repo. Import-Kit.ps1 places factory/, .apex/defaults.json, the app and the archetype into that single repo."
 />
 
 ## 1.1 Create your repo (Everyone)
 
 <Steps>
 
-1. **Create the repo.** Open the [`apex-accelerator`](https://github.com/jonathan-vella/apex-accelerator) template, choose **Use this template** > **Create a new repository**, set the owner to your partner org, and make it **Private**. Add your team lead and any coach accounts your event owner publishes as collaborators (**Settings** > **Collaborators**).
+1. **Create a clean private repo.** In GitHub under your partner organization, choose **New repository**, set visibility to **Private**, and check **Add a README file** so `main` has an initial commit. Add your team lead and any coach accounts your event owner publishes as collaborators (**Settings** > **Collaborators**).
 
 2. **Open Azure Cloud Shell and sign in to GitHub.** Open [Azure Cloud Shell](https://shell.azure.com) in your browser, switch the shell picker to **PowerShell**, and sign in to GitHub:
 
@@ -57,13 +58,6 @@ Complete this step first. It gives you a private repository with the kit on `mai
    ```
 
 </Steps>
-
-<details>
-<summary>Ignore the template's own README</summary>
-
-Your new repo opens on the template's README and its Quick Start. Follow this page instead. Don't run `npm run setup`, change the Actions pull request permission, or run Weekly Maintenance/Governance Policy Baseline: the kit doesn't use them. Ignore the template's failed Monday scheduled runs.
-
-</details>
 
 Done when `pwd` in Azure Cloud Shell shows `~/src/<your-repo>`.
 
@@ -239,7 +233,7 @@ The `whatif` stage checks your subscription and registers missing Azure resource
 
 | # | Check | How to verify | Preflight row |
 | --- | --- | --- | --- |
-| 1 | Copilot seat and organization policy | Confirm your GitHub account has an active Copilot seat and your organization allows Copilot Chat, custom agents (`01-Orchestrator`, `08-As-Built`, `Upgrade`), and MCP servers (verified on `vm-dev01` in Step 3.3). | GitHub Copilot |
+| 1 | Copilot seat and organization policy | Confirm your GitHub account has an active Copilot seat and your organization allows Copilot Chat, Copilot plugins (`apex@apex-plugins`), custom agents (`APEX`, `Upgrade`), and MCP servers (verified on `vm-dev01` in Step 3.3 with `/apex-health`). | GitHub Copilot |
 | 2 | Azure Cloud Shell works | You can run `az version`, `pwsh --version`, and `gh --version` in [Azure Cloud Shell](https://shell.azure.com). | Not a MANUAL row |
 | 3 | One subscription per member | Confirm with your team lead that no other member uses yours. | Not a MANUAL row |
 | 4 | Your roles match your kit role | Team lead: Owner at Tenant Root, Owner on the shared services subscription, and Owner on their own workload subscription. Members: Owner on your own workload subscription. Tenant Root Owner must be in place for pipeline setup by T-14. | Not a MANUAL row |
