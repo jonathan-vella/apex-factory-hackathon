@@ -5,10 +5,11 @@
 Runs offline end-to-end tests for Import-Kit.ps1, Initialize-Workstation.ps1, and Prepare-MiLinkSource.ps1 (-RemoveTraceFlags), never touching GitHub or Azure.
 .DESCRIPTION
 Covers:
-1. Import-Kit.ps1 against a local tarball of the kit and a mock apex-accelerator repository: verifies factory/,
+1. Import-Kit.ps1 against a local tarball of the kit and a clean repository: verifies factory/,
+   .apex/defaults.json, .github/copilot/settings.json, optional .devcontainer/devcontainer.json,
    factory/evidence/ starter templates, root app/ContosoUniversity, .github/modernization, .github/skills/*,
-   .github/instructions/contoso-university.instructions.md, .gitattributes (*.bicepparam text eol=lf), lefthook.yml
-   exclusions, .prettierignore, weekly-upstream-sync.yml, and -Force vs -ReplaceApp preservation.
+   .github/instructions/contoso-university.instructions.md, .gitattributes (*.bicepparam text eol=lf),
+   and -Force vs -ReplaceApp preservation.
 2. Initialize-Workstation.ps1 auto-detection (10.10.3.5 -> index 3 and 10.128.1.5 -> index 257), fail-closed
    vnet-datacenter verification (including single-subscription mismatch and duplicate match rejection), missing tool
    installer hook, workflow OAuth scope refresh, private repo creation + kit import + unpushed-commit recovery,
@@ -66,35 +67,20 @@ try {
     & tar -czf $kitTarball -C $tarStage 'jonathan-vella-apex-factory-hackathon-testsha'
     Assert-True ($LASTEXITCODE -eq 0 -and (Test-Path $kitTarball)) 'Failed to create local kit tarball fixture.'
 
-    # Create a mock apex-accelerator template git repo
-    $mockAccel = Join-Path $work 'mock-accelerator'
-    New-Item -ItemType Directory -Path (Join-Path $mockAccel '.github/agents') -Force | Out-Null
-    New-Item -ItemType Directory -Path (Join-Path $mockAccel '.github/workflows') -Force | Out-Null
-    Set-Content -Path (Join-Path $mockAccel '.github/agents/01-orchestrator.agent.md') -Value "# Orchestrator`n"
-    Set-Content -Path (Join-Path $mockAccel '.prettierignore') -Value "node_modules/`n" -NoNewline
-    Set-Content -Path (Join-Path $mockAccel '.gitattributes') -Value "*.bicep text eol=lf`n" -NoNewline
-    Set-Content -Path (Join-Path $mockAccel 'lefthook.yml') -Value @"
-pre-commit:
-  commands:
-    iac-security-baseline:
-      glob: "*.{bicep,tf}"
-      run: npm run validate:iac-security-baseline
-"@ -NoNewline
-    Set-Content -Path (Join-Path $mockAccel '.github/workflows/weekly-upstream-sync.yml') -Value @"
-name: Sync
-env:
-  EXCLUDE_PATHS: |
-    README.md
-"@ -NoNewline
-    Invoke-GitLocal -Path $mockAccel -Arguments @('init', '--quiet') | Out-Null
-    Invoke-GitLocal -Path $mockAccel -Arguments @('add', '-A') | Out-Null
-    Invoke-GitLocal -Path $mockAccel -Arguments @('commit', '--quiet', '-m', 'initial template') | Out-Null
+    # Create a clean git repo (no legacy apex-accelerator .github/agents or weekly-upstream-sync.yml)
+    $mockClean = Join-Path $work 'mock-clean'
+    New-Item -ItemType Directory -Path $mockClean -Force | Out-Null
+    Set-Content -Path (Join-Path $mockClean 'README.md') -Value "# Student repo`n" -NoNewline
+    Set-Content -Path (Join-Path $mockClean '.gitattributes') -Value "*.bicep text eol=lf`n" -NoNewline
+    Invoke-GitLocal -Path $mockClean -Arguments @('init', '--quiet') | Out-Null
+    Invoke-GitLocal -Path $mockClean -Arguments @('add', '-A') | Out-Null
+    Invoke-GitLocal -Path $mockClean -Arguments @('commit', '--quiet', '-m', 'initial clean repo') | Out-Null
 
     # =========================================================================
-    # Scenario 1: Import-Kit.ps1 end-to-end against local tarball
+    # Scenario 1: Import-Kit.ps1 end-to-end against local tarball (clean repo + optional devcontainer)
     # =========================================================================
     $importDest = Join-Path $work 'student-import-test'
-    Copy-Item -Path $mockAccel -Destination $importDest -Recurse -Force
+    Copy-Item -Path $mockClean -Destination $importDest -Recurse -Force
     $importKitPath = Join-Path $repoRoot 'scripts/Import-Kit.ps1'
 
     $importRunner = @"
@@ -103,19 +89,21 @@ function global:Invoke-WebRequest {
     param([string] `$Uri, [string] `$OutFile, [switch] `$UseBasicParsing, [hashtable] `$Headers)
     Copy-Item -LiteralPath '$($kitTarball.Replace("'", "''"))' -Destination `$OutFile -Force
 }
-& '$($importKitPath.Replace("'", "''"))' -Destination '$($importDest.Replace("'", "''"))'
+& '$($importKitPath.Replace("'", "''"))' -Destination '$($importDest.Replace("'", "''"))' -IncludeDevContainer
 "@
     $encodedImport = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($importRunner))
     $importOut = & $pwsh -NoProfile -NonInteractive -EncodedCommand $encodedImport 2>&1 | Out-String
     Assert-True ($LASTEXITCODE -eq 0) "Import-Kit.ps1 failed: $importOut"
 
-    # Verify factory/ and pre-populated factory/evidence/ starter files
+    # Verify factory/, .apex/defaults.json, .github/copilot/settings.json, .devcontainer/devcontainer.json,
+    # and pre-populated factory/evidence/ starter files
     foreach ($expectedRel in @(
         'factory/scripts/Initialize-Settings.ps1',
         'factory/scripts/Initialize-Workstation.ps1',
-        'factory/eslint.config.mjs',
-        'factory/.markdownlint-cli2.jsonc',
         'factory/.gitignore',
+        '.apex/defaults.json',
+        '.github/copilot/settings.json',
+        '.devcontainer/devcontainer.json',
         'factory/evidence/README.md',
         'factory/evidence/c01/opportunity-canvas.md',
         'factory/evidence/c03/triage.md',
@@ -133,25 +121,33 @@ function global:Invoke-WebRequest {
         Assert-True (Test-Path (Join-Path $importDest $expectedRel)) "Import-Kit.ps1 missing expected path: $expectedRel"
     }
 
+    Assert-True (-not (Test-Path (Join-Path $importDest '.github/workflows/weekly-upstream-sync.yml'))) 'Import-Kit.ps1 must not create legacy weekly-upstream-sync.yml.'
+
+    $defaultsObj = Get-Content -Raw (Join-Path $importDest '.apex/defaults.json') | ConvertFrom-Json
+    Assert-True ($defaultsObj.iac_tool -eq 'bicep' -and $defaultsObj.default_region -eq 'swedencentral') '.apex/defaults.json must set bicep and swedencentral defaults.'
+
+    $copilotSettingsObj = Get-Content -Raw (Join-Path $importDest '.github/copilot/settings.json') | ConvertFrom-Json
+    Assert-True ($copilotSettingsObj.enabledPlugins.'apex@apex-plugins' -eq $true) '.github/copilot/settings.json must enable apex@apex-plugins.'
+
+    $devContainerObj = Get-Content -Raw (Join-Path $importDest '.devcontainer/devcontainer.json') | ConvertFrom-Json
+    Assert-True ($devContainerObj.features.'ghcr.io/devcontainers/features/node:1'.version -eq '26') 'devcontainer.json must pin Node 26.'
+    Assert-True ($devContainerObj.features.'ghcr.io/devcontainers/features/python:1'.version -eq '3.15') 'devcontainer.json must pin Python 3.15.'
+    Assert-True ($devContainerObj.postCreateCommand -match 'apex@apex-plugins') 'devcontainer.json postCreateCommand must install apex@apex-plugins.'
+
     $instructionsText = Get-Content -Raw (Join-Path $importDest '.github/instructions/contoso-university.instructions.md')
     Assert-True ($instructionsText -match 'applyTo:\s*"app/ContosoUniversity/\*\*"') 'contoso-university.instructions.md must scope applyTo to app/ContosoUniversity/**.'
 
     $gitAttrText = Get-Content -Raw (Join-Path $importDest '.gitattributes')
     Assert-True ($gitAttrText -match '(?m)^\*\.bicepparam\s+text\s+eol=lf\s*$') '.gitattributes must enforce *.bicepparam text eol=lf.'
 
-    $lefthookText = Get-Content -Raw (Join-Path $importDest 'lefthook.yml')
-    Assert-True ($lefthookText -match 'exclude:\s*"\{infra/bicep/university/\*\*,app/\*\*,\.github/upgrades/\*\*\}"') "lefthook.yml must exclude university, app, and upgrades: $lefthookText"
-
-    $syncText = Get-Content -Raw (Join-Path $importDest '.github/workflows/weekly-upstream-sync.yml')
-    foreach ($syncEntry in @('factory/', 'app/', '.github/modernization/', '.github/skills/', '.github/instructions/contoso-university.instructions.md', 'lefthook.yml')) {
-        Assert-True ($syncText -match "(?m)^\s+$([regex]::Escape($syncEntry))\s*$") "weekly-upstream-sync.yml missing EXCLUDE_PATHS entry: $syncEntry"
-    }
-
-    # Verify -Force preserves app/ContosoUniversity and factory/evidence/ edits unless -ReplaceApp is passed
+    # Verify -Force preserves app/ContosoUniversity, .apex/defaults.json, and factory/evidence/ edits unless -ReplaceApp is passed
     $csprojPath = Join-Path $importDest 'app/ContosoUniversity/ContosoUniversity.csproj'
     Add-Content -Path $csprojPath -Value "`n<!-- student edit -->"
     $canvasPath = Join-Path $importDest 'factory/evidence/c01/opportunity-canvas.md'
     Add-Content -Path $canvasPath -Value "`nStudent ranked outcome 1"
+    $defaultsPath = Join-Path $importDest '.apex/defaults.json'
+    $customDefaults = (Get-Content -Raw $defaultsPath) -replace 'swedencentral', 'westeurope'
+    Set-Content -Path $defaultsPath -Value $customDefaults -NoNewline
 
     $forceRunner = @"
 `$ErrorActionPreference = 'Stop'
@@ -166,6 +162,7 @@ function global:Invoke-WebRequest {
     Assert-True ($LASTEXITCODE -eq 0) "Import-Kit.ps1 -Force failed: $forceOut"
     Assert-True ((Get-Content -Raw $csprojPath) -match 'student edit') 'Import-Kit.ps1 -Force must preserve student edits in app/ContosoUniversity.'
     Assert-True ((Get-Content -Raw $canvasPath) -match 'Student ranked outcome 1') 'Import-Kit.ps1 -Force must preserve student edits in factory/evidence/.'
+    Assert-True ((Get-Content -Raw $defaultsPath) -match 'westeurope') 'Import-Kit.ps1 -Force must preserve existing .apex/defaults.json.'
 
     $replaceAppRunner = @"
 `$ErrorActionPreference = 'Stop'
@@ -179,7 +176,7 @@ function global:Invoke-WebRequest {
     $replaceAppOut = & $pwsh -NoProfile -NonInteractive -EncodedCommand $encodedReplaceApp 2>&1 | Out-String
     Assert-True ($LASTEXITCODE -eq 0) "Import-Kit.ps1 -Force -ReplaceApp failed: $replaceAppOut"
     Assert-True ((Get-Content -Raw $csprojPath) -notmatch 'student edit') 'Import-Kit.ps1 -Force -ReplaceApp must overwrite app/ContosoUniversity.'
-    Write-Output 'PASS: Import-Kit.ps1 populates single-clone layout, evidence templates, hook exclusions, and preserves app work on -Force'
+    Write-Output 'PASS: Import-Kit.ps1 populates clean vNext layout, .apex/defaults.json, optional devcontainer, evidence templates, and preserves app work on -Force'
 
     # =========================================================================
     # Scenario 2: Initialize-Workstation.ps1 auto-detection & bootstrap
@@ -204,7 +201,7 @@ function global:Invoke-WebRequest {
 
     # Prepare a bare remote repo to act as the created student repo when git clone/push runs
     $bareRemote = Join-Path $work 'remote-apex-factory-m03.git'
-    Invoke-GitLocal -Path $work -Arguments @('clone', '--bare', '--quiet', $mockAccel, $bareRemote) | Out-Null
+    Invoke-GitLocal -Path $work -Arguments @('clone', '--bare', '--quiet', $mockClean, $bareRemote) | Out-Null
     $wsRoot = Join-Path $work 'ws-src'
     $subGuid = '22222222-3333-4444-5555-666666666666'
     $tenantGuid = '11111111-2222-3333-4444-555555555555'

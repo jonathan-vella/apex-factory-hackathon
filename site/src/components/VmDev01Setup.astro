@@ -207,10 +207,13 @@ const step7Code = `code C:\\src\\<your-repo>`;
     <li>
       <p>
         <strong>
-          [On <code>vm-dev01</code> — VS Code]
+          [On <code>vm-dev01</code> — VS Code and APEX plugin]
         </strong>{" "}
-        Trust the workspace authors when prompted, sign in to GitHub Copilot (
-        <strong>Accounts</strong> icon &gt;{" "}
+        Install the APEX vNext plugin once in PowerShell 7 on <code>vm-dev01</code> (shared across
+        Copilot CLI, VS Code, and Copilot App):{" "}
+        <code>copilot plugin marketplace add jonathan-vella/apex-plugins</code> followed by{" "}
+        <code>copilot plugin install apex@apex-plugins</code>. Then in VS Code, trust the workspace
+        authors when prompted, sign in to GitHub Copilot (<strong>Accounts</strong> icon &gt;{" "}
         <strong>Sign in with GitHub to use GitHub Copilot</strong>), and configure the Upgrade agent
         for local execution next to the app: in <strong>Extensions</strong>, enable{" "}
         <strong>GitHub Copilot upgrade</strong> and disable{" "}
@@ -219,8 +222,8 @@ const step7Code = `code C:\\src\\<your-repo>`;
         <strong>MCP: List Servers</strong> &gt; <strong>Upgrade</strong> &gt;{" "}
         <strong>Configure Model Access</strong> to allow your models, select{" "}
         <strong>Upgrade</strong> in the agent picker, and send <code>&quot;hello&quot;</code>. Also
-        confirm <code>01-Orchestrator</code> and <code>08-As-Built</code> appear in the agent
-        picker.
+        select <strong>APEX</strong> in the agent picker and run <code>/apex-health</code> to verify
+        the plugin and MCP servers.
       </p>
     </li>
   </ol>

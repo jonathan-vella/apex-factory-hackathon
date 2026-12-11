@@ -11,8 +11,9 @@ the single-clone update):
    and sets AZURE_TOKEN_CREDENTIALS=AzureCliCredential.
 3. Auto-detects MemberIndex from vm-dev01's private IPv4 address (10.10.<n>.5 or 10.<128..191>.<0..255>.5), verifies the
    matching workload subscription's vnet-datacenter address prefix, and resolves SharedSubscriptionId from the hub peering.
-4. Creates the student's private GitHub repository (<GitHubOwner>/apex-factory-m<nn>) from jonathan-vella/apex-accelerator
-   (or reuses an existing private repo), clones it to C:\src\<RepoName> on main, runs Import-Kit.ps1, and commits/pushes to main.
+4. Creates a clean private GitHub repository (<GitHubOwner>/apex-factory-m<nn>) (or from -TemplateRepository when
+   specified, or reuses an existing private repo), clones it to C:\src\<RepoName> on main, runs Import-Kit.ps1, and
+   commits/pushes to main.
 5. Writes factory/.local/settings.json and datacenter.json via Initialize-Settings.ps1 and opens VS Code.
 Never prints tenant, subscription, or object GUIDs to the console.
 .PARAMETER GitHubOwner
@@ -20,7 +21,8 @@ Optional GitHub organization or username where the student repository lives. Def
 .PARAMETER RepoName
 Optional repository name. Defaults to apex-factory-m<nn> (where <nn> is the zero-padded MemberIndex).
 .PARAMETER TemplateRepository
-GitHub template repository (owner/name) used when creating a new student repository. Defaults to jonathan-vella/apex-accelerator.
+Optional GitHub template repository (owner/name) used when creating a new student repository. When omitted, creates a
+clean private repository and populates it with Import-Kit.ps1.
 .PARAMETER KitRepository
 GitHub repository (owner/name) passed to Import-Kit.ps1. Defaults to jonathan-vella/apex-factory-hackathon.
 .PARAMETER Ref
@@ -39,6 +41,8 @@ Optional Azure region override. Auto-detected from rg-datacenter when omitted.
 Optional 6-character lowercase alphanumeric archetype suffix override.
 .PARAMETER WorkspaceRoot
 Parent directory where the student repository is cloned. Defaults to C:\src on Windows or ~/src on Linux/macOS.
+.PARAMETER IncludeDevContainer
+Pass -IncludeDevContainer to Import-Kit.ps1 to write the optional minimal runtime-only .devcontainer/devcontainer.json track.
 .PARAMETER SkipToolInstall
 Skip checking and installing Node.js 24 LTS, Python 3 and Azure Developer CLI (azd).
 .PARAMETER SkipOpenCode
@@ -55,8 +59,8 @@ param(
     [string] $GitHubOwner = '',
     [ValidatePattern('^$|^[A-Za-z0-9._-]+$')]
     [string] $RepoName = '',
-    [ValidatePattern('^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$')]
-    [string] $TemplateRepository = 'jonathan-vella/apex-accelerator',
+    [ValidatePattern('^$|^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$')]
+    [string] $TemplateRepository = '',
     [ValidatePattern('^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$')]
     [string] $KitRepository = 'jonathan-vella/apex-factory-hackathon',
     [ValidateNotNullOrEmpty()]
@@ -73,6 +77,7 @@ param(
     [ValidatePattern('^$|^[a-z0-9]{4,6}$')]
     [string] $Suffix = '',
     [string] $WorkspaceRoot = '',
+    [switch] $IncludeDevContainer,
     [switch] $SkipToolInstall,
     [switch] $SkipOpenCode
 )
@@ -485,9 +490,15 @@ if ($null -ne $existingRepo) {
         throw "Existing repository '$fullRepo' is not private. Refusing to use a public repository."
     }
 }
-elseif ($PSCmdlet.ShouldProcess($fullRepo, "Create private repository from $TemplateRepository")) {
-    Write-Information "Creating private repository '$fullRepo' from '$TemplateRepository'..."
-    $null = Invoke-GitHubCli -Arguments @('repo', 'create', $fullRepo, '--private', '--template', $TemplateRepository)
+elseif ($PSCmdlet.ShouldProcess($fullRepo, $(if ($TemplateRepository) { "Create private repository from $TemplateRepository" } else { 'Create clean private repository' }))) {
+    if ($TemplateRepository) {
+        Write-Information "Creating private repository '$fullRepo' from '$TemplateRepository'..."
+        $null = Invoke-GitHubCli -Arguments @('repo', 'create', $fullRepo, '--private', '--template', $TemplateRepository)
+    }
+    else {
+        Write-Information "Creating clean private repository '$fullRepo'..."
+        $null = Invoke-GitHubCli -Arguments @('repo', 'create', $fullRepo, '--private', '--add-readme')
+    }
     $populated = $false
     for ($attempt = 1; $attempt -le 12; $attempt++) {
         $commits = Invoke-GitHubCli -Arguments @('api', "repos/$fullRepo/commits?per_page=1") -AllowFailure
@@ -501,7 +512,7 @@ elseif ($PSCmdlet.ShouldProcess($fullRepo, "Create private repository from $Temp
         }
     }
     if (-not $populated) {
-        throw "Repository '$fullRepo' was created, but template commit population did not finish in time. Re-run Initialize-Workstation.ps1 to converge."
+        throw "Repository '$fullRepo' was created, but initial commit population did not finish in time. Re-run Initialize-Workstation.ps1 to converge."
     }
 }
 
@@ -537,7 +548,16 @@ try {
     }
 
     if ($PSCmdlet.ShouldProcess($repoPath, "Run Import-Kit.ps1 ($KitRepository@$Ref)")) {
-        $importOut = & $importKitScript -Destination $repoPath -KitRepository $KitRepository -Ref $Ref -Force *>&1
+        $importArgs = @{
+            Destination   = $repoPath
+            KitRepository = $KitRepository
+            Ref           = $Ref
+            Force         = $true
+        }
+        if ($IncludeDevContainer) {
+            $importArgs['IncludeDevContainer'] = $true
+        }
+        $importOut = & $importKitScript @importArgs *>&1
         foreach ($line in $importOut) {
             if ($null -ne $line) {
                 Write-Information (Protect-SensitiveText -Text $line.ToString())

@@ -308,6 +308,7 @@ function Get-DefaultState {
             default_branch = 'main'
             files          = @(
                 'factory/scripts/Initialize-Settings.ps1',
+                '.apex/defaults.json',
                 'app/ContosoUniversity/ContosoUniversity.csproj',
                 '.github/workflows/platform.yml',
                 'infra/bicep/university/azure.yaml'

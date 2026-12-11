@@ -1,6 +1,6 @@
 ---
 name: apex-adapt-archetype
-description: "Adapt the CoE archetype (Contoso University platform) project into the member's APEX repo, check the member's Azure Policy against the packaged set and preview the azd deployment. Use /apex-adapt-archetype in the built-in agent, not the Orchestrator. Never deploys."
+description: "Adapt the CoE archetype (Contoso University platform) project into the member's repo, check the member's Azure Policy against the packaged set and preview the azd deployment. Use /apex-adapt-archetype in the built-in Agent mode, not the APEX entry-point agent. Never deploys."
 argument-hint: "optional: tenant ID, subscription ID and suffix"
 user-invocable: true
 disable-model-invocation: true
@@ -10,8 +10,8 @@ disable-model-invocation: true
 
 ## Prerequisites
 
-Run this skill in the built-in `agent` owner, not `01-Orchestrator`: the Orchestrator would route on to
-`07b-Bicep Deploy`. A skill does not select the agent, model or tools. If the active owner is an APEX workflow
+Run this skill in the built-in `Agent` mode, not the `APEX` entry-point agent: `APEX` would route on to
+Step 6 Deploy. A skill does not select the agent, model or tools. If the active owner is an APEX workflow
 agent, **STOP** and ask the user to switch to the built-in agent. Do not widen tools to compensate.
 
 The skill needs `execute`, `read` and `ask_user`. Use native `ask_user` for the inputs below. A declined or
@@ -109,7 +109,7 @@ This check is part of the skill. The contract stays three inputs.
 
 ## Stop here
 
-This skill never runs `azd provision`, `azd down` or agent `07b-Bicep Deploy`, and nothing else that writes to Azure
+This skill never runs `azd provision`, `azd down` or APEX Deploy (Step 6), and nothing else that writes to Azure
 beyond the preview above. Deployment is the member's own decision. Explain the preview, the cost while deployed
 (see `factory/archetype/README.md` in the member's repo) and the accepted lab risks in
 [Accepted lab risks and adopter obligations](https://github.com/jonathan-vella/apex-factory-hackathon/blob/main/archetype/README.md#accepted-lab-risks-and-adopter-obligations),
@@ -118,8 +118,8 @@ gitignored `.azure/<env>/.env`. That is expected.
 
 After `azd provision`, the `postprovision` hook runs `postdeploy-tests.ps1` and then `write-deployment-summary.ps1`,
 which writes `agent-output/university/06-deployment-summary.md` from the live deployment record and tries to mark
-Step 6 complete with `apex-recall`, because azd bypasses APEX Deploy (`07b`). The member's next step is
-**As-Built** (agent `08-As-Built`, workflow Step 7).
+Step 6 complete with `apex-recall`, because azd bypasses APEX Deploy (Step 6). The member's next step is
+**As-Built** (select the `APEX` entry-point agent and run Step 7 As-Built).
 
 Tell the user this adapts the archetype platform only (App Service, ACR, SQL MI, Storage, Service Bus, Key Vault and
 Application Insights) into the existing spoke. It does not deploy or modernize the Contoso University app (that is

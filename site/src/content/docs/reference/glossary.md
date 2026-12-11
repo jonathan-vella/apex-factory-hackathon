@@ -14,7 +14,7 @@ sidebar:
 | ALZ | Azure Landing Zone: the governance and platform foundation for Azure workloads. ALZ-lite is this kit's smaller lab implementation. |
 | ALZ-lite | This kit's scaled-down Azure Landing Zone: management groups, a hub, central policies and per-member vending, built for a two-day event rather than a production estate. |
 | APEX | The agent-driven design tooling the CoE used to build the archetype. At the event an agent adapts the archetype to your tenant and documents it afterward; the APEX agents don't provision it. |
-| APEX agent | A GitHub Copilot custom agent that ships in your repo (from `apex-accelerator`) and appears in Copilot Chat's agent picker, for example `01-Orchestrator`. |
+| APEX agent | The single visible `APEX` entry-point agent installed from `apex@apex-plugins` (`jonathan-vella/apex-plugins`) via GitHub Copilot CLI, which coordinates hidden specialist agents (Requirements, Architect, Design, Governance, IaC Planner, CodeGen, Deploy, As-Built) and slash commands such as `/apex-onboard`, `/apex-health`, `/apex-start`, and `/apex-adapt-archetype`. |
 | Arc, Azure Arc | The service that projects an on-premises (or lab) server and its SQL Server instance into Azure as a manageable resource, enabling the migration assessment and the MI link. |
 | Archetype | The CoE's reference platform (App Service, ACR, SQL MI, Blob, Service Bus, Key Vault, Application Insights) that the modernized app runs on. |
 | As-Built | Documentation of the deployed design, configuration and decisions. APEX produces the `07-*.md` documentation suite. |

@@ -15,9 +15,20 @@ sidebar:
 
 APEX agents adapt the archetype template and document the result. They don't deploy it. Deployment is `azd provision`, run by you on `vm-dev01`. That's a design choice of this kit: a human approves every live change to Azure.
 
+## Install the APEX vNext plugin
+
+Install APEX (`apex@apex-plugins`) once via GitHub Copilot CLI on `vm-dev01`. VS Code, Copilot CLI, and GitHub Copilot App share the same `~/.copilot/installed-plugins/` store:
+
+```powershell
+copilot plugin marketplace add jonathan-vella/apex-plugins
+copilot plugin install apex@apex-plugins
+```
+
+Open Copilot Chat, select the **`APEX`** entry-point agent in the agent picker, and run `/apex-health` to verify the plugin, `apex-mcp`, and `apex-azure-mcp`. Use `/apex-onboard` to add or update repository guardrails and `.apex/defaults.json`, or `/apex-start` when starting a new Azure workload from scratch. For full APEX vNext documentation, see [apexops.pro](https://apexops.pro/).
+
 ## Get the archetype into your own repo
 
-You did this in [Step 1: Repo and preflight](../../deploy/set-up-your-repo/#12-import-the-kit) (or your team lead did it in Path B): your repo is created from the `apex-accelerator` template, and `Import-Kit.ps1` copied the kit into `factory/`, enforced LF line endings on `*.bicepparam` in `.gitattributes`, and imported the archetype's APEX project into the repo root (`agent-output/university/`, `infra/bicep/university/` and the `/apex-adapt-archetype` skill). Edit and deploy only the root copy in `C:\src\<your-repo>`.
+You did this in [Step 1: Repo and preflight](../../deploy/set-up-your-repo/#12-import-the-kit) (or your team lead did it in Path B): you started from a clean private repo, and `Import-Kit.ps1` copied the kit into `factory/`, wrote `.apex/defaults.json` and `.github/copilot/settings.json`, enforced LF line endings on `*.bicepparam` in `.gitattributes`, and imported the archetype's APEX project into the repo root (`agent-output/university/`, `infra/bicep/university/` and the `/apex-adapt-archetype` skill). Edit and deploy only the root copy in `C:\src\<your-repo>`.
 
 To redo only the archetype import, run `./factory/archetype/Import-Archetype.ps1 -Force` from `C:\src\<your-repo>`. `-Force` replaces your copy of the archetype, so you lose any changes you made to it.
 
@@ -27,7 +38,7 @@ To redo only the archetype import, run `./factory/archetype/Import-Archetype.ps1
 
 ## Adapt and preview
 
-Run the `/apex-adapt-archetype` skill in VS Code's built-in agent mode on `vm-dev01`: open Copilot Chat, choose **Agent** in the mode picker (not the `01-Orchestrator` custom mode, because this flow doesn't need the full orchestrator) and type `/apex-adapt-archetype`. It reads your tenant ID, subscription ID and suffix from `factory/.local/settings.json` and asks you to confirm them. The suffix is the random six-character string of lowercase letters and digits that `Initialize-Settings.ps1` gave you; don't change it, because every later `<suffix>` command and resource name uses it. The skill then checks a spoke is already vended for you (if it isn't, your team lead runs the `vending` stage for you; members can't), runs a lightweight check of your tenant's Deny policies against the archetype's packaged governance constraints, creates an `azd` environment, and stops at `azd provision --preview`.
+Run the `/apex-adapt-archetype` skill in VS Code's built-in agent mode on `vm-dev01`: open Copilot Chat, choose **Agent** in the mode picker (not the `APEX` entry-point agent, because this flow does not need the full 7-step orchestrator) and type `/apex-adapt-archetype`. It reads your tenant ID, subscription ID and suffix from `factory/.local/settings.json` and asks you to confirm them. The suffix is the random six-character string of lowercase letters and digits that `Initialize-Settings.ps1` gave you; don't change it, because every later `<suffix>` command and resource name uses it. The skill then checks a spoke is already vended for you (if it isn't, your team lead runs the `vending` stage for you; members can't), runs a lightweight check of your tenant's Deny policies against the archetype's packaged governance constraints, creates an `azd` environment, and stops at `azd provision --preview`.
 
 ## Provision
 
@@ -50,7 +61,7 @@ Review the preview before running `azd provision`. Deployment waits for the SQL 
 
 ## Document
 
-In Copilot Chat, pick the `08-As-Built` agent and ask it to document the deployed state. It produces the `agent-output/university/07-*.md` documentation suite (for example `07-documentation-index.md`), recording what was actually deployed, and takes about 30 minutes. If `azd` prints an `apex-recall ...` command, run that first in its terminal.
+In Copilot Chat, pick the **`APEX`** entry-point agent and ask it to run Step 7 As-Built for the `university` project. It delegates to the hidden `as-built` specialist to produce the `agent-output/university/07-*.md` documentation suite (for example `07-documentation-index.md`), recording what was actually deployed, and takes about 30 minutes. If `azd` prints an `apex-recall ...` command, run that first in its terminal.
 
 ## If you'd rather skip the agents
 
@@ -69,7 +80,7 @@ $s = Get-Content .local/settings.json | ConvertFrom-Json
 ./archetype/deploy.ps1 -TenantId $s.tenantId -SubscriptionId $s.subscriptionId -Suffix $s.suffix
 ```
 
-The kit supports `azd` and this fallback. APEX Deploy (`07b-Bicep Deploy`) also works, but it is unsupported during the event and coaches do not support it; use the `azd` path above.
+The kit supports `azd` and this fallback. APEX Deploy (Step 6 via the `APEX` entry-point agent) also works, but it is unsupported during the event and coaches do not support it; use the `azd` path above.
 
 ## Older deployments
 

@@ -2,25 +2,21 @@
 
 <#
 .SYNOPSIS
-Imports the kit's runnable folders into a member's own apex-accelerator repo, under factory/ and the repo root.
+Imports the kit's runnable folders into a member's own clean repository, under factory/ and the repo root.
 .DESCRIPTION
 Downloads this kit at -Ref from GitHub (the tarball REST API; no git clone, no auth needed for the
 public repo; it needs api.github.com and codeload.github.com through the firewall) and copies scripts/,
 infra/, archetype/, app/, db/, templates/, .github/modernization/ and .github/skills/
 into <Destination>/factory/, pre-populates factory/evidence/ with the challenge working templates, and copies
 app/ContosoUniversity, .github/modernization/, .github/skills/* and .github/instructions/contoso-university.instructions.md
-into the repo root so the entire hackathon runs in a single clone on main. It then imports the archetype's APEX project into the repo root by
-running factory/archetype/Import-Archetype.ps1 at the same -Ref (skip with -SkipArchetype).
+into the repo root so the entire hackathon runs in a single clone on main. It writes .apex/defaults.json and
+.github/copilot/settings.json for APEX vNext (apex@apex-plugins), optionally creates a minimal runtime-only
+.devcontainer/devcontainer.json when -IncludeDevContainer is passed, and imports the archetype's APEX project into
+the repo root by running factory/archetype/Import-Archetype.ps1 at the same -Ref (skip with -SkipArchetype).
 factory/.gitignore keeps factory/.local/ (your subscription IDs) out of git. It also installs the platform pipeline's
-workflows and actions in the repo's .github/ (they run the kit from factory/; set up with Initialize-PlatformPipeline.ps1). It also keeps factory/ and app/ out of the repo's
-ESLint, Prettier and markdownlint checks (a nested factory/eslint.config.mjs and factory/.markdownlint-cli2.jsonc, plus
-entries in .prettierignore) and adds factory/, app/, .github/modernization/, .github/skills/, .github/instructions/contoso-university.instructions.md
-and .prettierignore to the weekly upstream sync's EXCLUDE_PATHS, so neither the pre-commit hooks nor the sync touch the kit. With the archetype and app, it also excludes infra/bicep/university/**, app/** and .github/upgrades/** from the
-template's iac-security-baseline hook (a lefthook.yml exclude, kept out of the sync), because the archetype's two accepted
-lab findings (Key Vault purge protection off, the public web app) would otherwise block every commit that touches it; other
-Bicep and Terraform stay checked.
+workflows and actions in the repo's .github/ (they run the kit from factory/; set up with Initialize-PlatformPipeline.ps1).
 Refuses to overwrite an existing factory/ folder unless -Force. -Force replaces only the imported kit
-folders: factory/.local (your settings, suffix and datacenter credentials), your archetype work in the
+folders: factory/.local (your settings, suffix and datacenter credentials), .apex/defaults.json, your archetype work in the
 repo root (unless -ReplaceArchetype), and your app work in app/ContosoUniversity (unless -ReplaceApp) are kept. The site, docs, backlog and coach
 material are not imported.
 .PARAMETER Ref
@@ -30,9 +26,9 @@ The GitHub repository (owner/name) to download the kit from. Defaults to jonatha
 An event copy of the kit passes its own owner/name; it must be readable without signing in. It's passed on to
 Import-Archetype.ps1. The VMs' scripts are not affected: Deploy-Datacenter.ps1 has its own -Repository.
 .PARAMETER Destination
-The apex-accelerator repo root to import into. Defaults to the current directory's git root.
+The clean git repository root to import into. Defaults to the current directory's git root.
 .PARAMETER Force
-Replace the kit folders in an existing factory/ folder. Keeps factory/.local, your archetype work, and your app work.
+Replace the kit folders in an existing factory/ folder. Keeps factory/.local, .apex/defaults.json, your archetype work, and your app work.
 .PARAMETER ReplaceArchetype
 With an existing archetype in the repo root (agent-output/university, infra/bicep/university), overwrite
 it with the kit's copy. This loses any changes you made to it.
@@ -40,10 +36,13 @@ it with the kit's copy. This loses any changes you made to it.
 With an existing app/ContosoUniversity in the repo root, overwrite it with the kit's copy. This loses any changes you made to it.
 .PARAMETER SkipArchetype
 Import factory/ only; don't run the archetype import.
+.PARAMETER IncludeDevContainer
+Write an optional minimal runtime-only .devcontainer/devcontainer.json (Node 26, Python 3.15 with SQLite FTS5,
+Azure CLI, Bicep, Terraform, GitHub Copilot CLI, and postCreateCommand installing apex@apex-plugins).
 .EXAMPLE
 ./Import-Kit.ps1
 .EXAMPLE
-./Import-Kit.ps1 -Ref a1b2c3d -Destination ~/repos/my-apex -Force
+./Import-Kit.ps1 -Ref a1b2c3d -Destination ~/repos/my-apex -Force -IncludeDevContainer
 #>
 
 [CmdletBinding(SupportsShouldProcess)]
@@ -56,7 +55,8 @@ param(
     [switch] $Force,
     [switch] $ReplaceArchetype,
     [switch] $ReplaceApp,
-    [switch] $SkipArchetype
+    [switch] $SkipArchetype,
+    [switch] $IncludeDevContainer
 )
 
 Set-StrictMode -Version Latest
@@ -66,48 +66,19 @@ $PSNativeCommandUseErrorActionPreference = $false
 $KitOwner, $KitRepo = $KitRepository -split '/'
 $ImportItems = @('scripts', 'infra', 'archetype', 'app', 'db', 'templates', '.github/modernization', '.github/skills')
 
-function Add-SyncExclusion {
-    # Adds entries to weekly-upstream-sync.yml's EXCLUDE_PATHS block, idempotently.
-    param([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)][string[]]$Entries)
-
-    $warning = "Add $($Entries -join ', ') to EXCLUDE_PATHS in .github/workflows/weekly-upstream-sync.yml yourself, or the next upstream sync reverts or deletes them."
-    if (-not (Test-Path $Path)) { Write-Warning "weekly-upstream-sync.yml was not found. $warning"; return }
-
-    $raw = Get-Content -Path $Path -Raw
-    $newline = if ($raw -match "`r`n") { "`r`n" } else { "`n" }
-    $lines = $raw -split "`r?`n"
-    $start = ($lines | Select-String -Pattern '^\s*EXCLUDE_PATHS:\s*\|\s*$' | Select-Object -First 1).LineNumber
-    if (-not $start -or $start -ge $lines.Count -or $lines[$start] -notmatch '^(\s+)\S') {
-        Write-Warning "weekly-upstream-sync.yml has no recognizable 'EXCLUDE_PATHS: |' block. $warning"
-        return
-    }
-    $indent = $Matches[1]
-    $end = $start
-    while ($end + 1 -lt $lines.Count -and $lines[$end + 1] -match "^$indent\S") { $end++ }
-
-    $present = $lines[$start..$end] | ForEach-Object { $_.Trim() }
-    $missing = @($Entries | Where-Object { $_ -notin $present })
-    if (-not $missing) { return }
-
-    $tail = if ($end + 1 -lt $lines.Count) { @($lines[($end + 1)..($lines.Count - 1)]) } else { @() }
-    $newLines = @($lines[0..$end]) + @($missing | ForEach-Object { "$indent$_" }) + $tail
-    Set-Content -Path $Path -Value ($newLines -join $newline) -NoNewline
-    Write-Host "Added $($missing -join ', ') to EXCLUDE_PATHS in weekly-upstream-sync.yml."
-}
-
 function Add-HookExclusion {
-    # The imported CoE archetype carries two accepted lab findings that the template's iac-security-baseline
-    # pre-commit hook rejects (Key Vault purge protection off, public web app). Keep the archetype and app out of that
-    # hook's trigger glob, idempotently; any other Bicep or Terraform stays checked.
+    # If the destination repo already uses lefthook.yml with an iac-security-baseline command (for example after
+    # /apex-onboard), keep the lab archetype and app out of that hook's trigger glob idempotently because the
+    # archetype carries two accepted lab findings (Key Vault purge protection off, public web app).
     param([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)][string[]]$Exclude)
 
-    if (-not (Test-Path $Path)) { Write-Warning "lefthook.yml was not found. Commits that touch $($Exclude -join ', ') may fail the iac-security-baseline hook; use LEFTHOOK_EXCLUDE=iac-security-baseline for those commits."; return }
+    if (-not (Test-Path $Path)) { return }
     $raw = Get-Content -Path $Path -Raw
     $newline = if ($raw -match "`r`n") { "`r`n" } else { "`n" }
     $text = $raw -replace "`r`n", "`n"
     $pattern = '(?m)^(?<indent>[ \t]+)iac-security-baseline:\n(?<body>(?:\k<indent>[ \t]+[^\n]*\n|[ \t]*\n)*)'
     $match = [regex]::Match($text, $pattern)
-    if (-not $match.Success) { Write-Warning "lefthook.yml has no iac-security-baseline command. Nothing to exclude."; return }
+    if (-not $match.Success) { return }
     $excludeValue = '{' + ($Exclude -join ',') + '}'
     $existingExclude = [regex]::Match($match.Groups['body'].Value, '(?m)^(?<pad>[ \t]+)exclude:\s*(?<val>[^\n]*)\n')
     if ($existingExclude.Success) {
@@ -119,7 +90,7 @@ function Add-HookExclusion {
     }
     else {
         $glob = [regex]::Match($match.Groups['body'].Value, '(?m)^(?<pad>[ \t]+)glob:[^\n]*\n')
-        if (-not $glob.Success) { Write-Warning "The iac-security-baseline command in lefthook.yml has no glob line. Nothing to exclude."; return }
+        if (-not $glob.Success) { return }
         $insertAt = $match.Groups['body'].Index + $glob.Index + $glob.Length
         $text = $text.Insert($insertAt, "$($glob.Groups['pad'].Value)exclude: `"$excludeValue`"`n")
     }
@@ -139,8 +110,8 @@ if (-not $Destination) {
 }
 $Destination = (Resolve-Path $Destination).ProviderPath
 
-if (-not (Test-Path (Join-Path $Destination '.github/agents'))) {
-    throw "'$Destination' does not look like an apex-accelerator repo (.github/agents/ not found). Create it from the apex-accelerator template first."
+if (-not (Test-Path (Join-Path $Destination '.git'))) {
+    throw "'$Destination' is not a git repository root (.git not found). Initialize or clone your repository first."
 }
 
 $factory = Join-Path $Destination 'factory'
@@ -192,32 +163,89 @@ try {
         Set-Content -Path (Join-Path $factory '.gitignore') -Value ".local/`n" -NoNewline
         Write-Host "Imported the kit at $Ref into '$factory'."
 
-        # The repo's pre-commit hooks lint and format everything staged. The kit isn't written to that style
-        # and holds vendored scripts, so keep factory/ out of ESLint, Prettier and markdownlint.
-        # ESLint 10 and markdownlint read the nearest config, so factory/ carries its own; Prettier only reads
-        # the root .prettierignore.
-        $eslintConfig = @'
-// The imported kit is not linted: it holds vendored scripts and kit tooling, not this repo's source.
-const skip = { meta: { name: "factory-skip" }, preprocess: () => [], postprocess: () => [] };
-
-export default [{ files: ["**/*.js", "**/*.mjs", "**/*.cjs"], processor: skip }];
-
-'@
-        Set-Content -Path (Join-Path $factory 'eslint.config.mjs') -Value $eslintConfig -NoNewline
-        $markdownRules = (1..60 | ForEach-Object { '    "MD{0:D3}": false' -f $_ }) -join ",`n"
-        Set-Content -Path (Join-Path $factory '.markdownlint-cli2.jsonc') -Value "{`n  `"config`": {`n$markdownRules`n  }`n}`n" -NoNewline
-
-        $prettierIgnore = Join-Path $Destination '.prettierignore'
-        $kitPrettierEntries = @('factory/', 'app/', '.github/modernization/', '.github/skills/', '.github/instructions/contoso-university.instructions.md')
-        if (-not (Test-Path $prettierIgnore)) {
-            Write-Warning "No .prettierignore at '$Destination'. Add 'factory/' and 'app/' to it yourself, or the pre-commit hooks will format-check the kit."
+        # Keep local lab state, azd environment files, and governance scratch output out of git.
+        $rootGitIgnore = Join-Path $Destination '.gitignore'
+        $gitIgnoreEntries = @('factory/.local/', '.azure/', 'agent-output/*/tmp/')
+        if (Test-Path $rootGitIgnore) {
+            $existingIgnore = Get-Content -Path $rootGitIgnore -Raw
+            $missingIgnoreEntries = @($gitIgnoreEntries | Where-Object { $existingIgnore -notmatch "(?m)^$([regex]::Escape($_))\s*$" })
+            if ($missingIgnoreEntries) {
+                $lead = if ($existingIgnore.EndsWith("`n")) { '' } else { "`n" }
+                Add-Content -Path $rootGitIgnore -Value "${lead}`n# Partner Modernization Factory (Import-Kit.ps1)`n$($missingIgnoreEntries -join "`n")`n" -NoNewline
+            }
         }
         else {
-            $existing = Get-Content -Path $prettierIgnore -Raw
-            $missingPrettier = @($kitPrettierEntries | Where-Object { $existing -notmatch "(?m)^$([regex]::Escape($_))\s*$" })
-            if ($missingPrettier) {
-                $lead = if ($existing.EndsWith("`n")) { '' } else { "`n" }
-                Add-Content -Path $prettierIgnore -Value "${lead}`n# Imported kit (Import-Kit.ps1)`n$($missingPrettier -join "`n")`n" -NoNewline
+            Set-Content -Path $rootGitIgnore -Value "# Partner Modernization Factory (Import-Kit.ps1)`n$($gitIgnoreEntries -join "`n")`n" -NoNewline
+        }
+
+        # Write APEX vNext workspace defaults (.apex/defaults.json) if not already present.
+        $apexDefaultsPath = Join-Path $Destination '.apex/defaults.json'
+        if (-not (Test-Path $apexDefaultsPath)) {
+            New-Item -ItemType Directory -Path (Split-Path $apexDefaultsPath -Parent) -Force | Out-Null
+            $apexDefaults = @'
+{
+  "schema_version": 1,
+  "iac_tool": "bicep",
+  "default_region": "swedencentral",
+  "naming_prefix": "university",
+  "tags": {
+    "environment": "hackathon",
+    "workload": "contoso-university",
+    "managedBy": "apex"
+  }
+}
+'@
+            Set-Content -Path $apexDefaultsPath -Value "$apexDefaults`n" -NoNewline
+        }
+
+        # Register the APEX vNext plugin marketplace and plugin in .github/copilot/settings.json if not already present.
+        $copilotSettingsPath = Join-Path $Destination '.github/copilot/settings.json'
+        if (-not (Test-Path $copilotSettingsPath)) {
+            New-Item -ItemType Directory -Path (Split-Path $copilotSettingsPath -Parent) -Force | Out-Null
+            $copilotSettings = @'
+{
+  "extraKnownMarketplaces": {
+    "apex-plugins": {
+      "source": "github",
+      "repo": "jonathan-vella/apex-plugins"
+    }
+  },
+  "enabledPlugins": {
+    "apex@apex-plugins": true
+  }
+}
+'@
+            Set-Content -Path $copilotSettingsPath -Value "$copilotSettings`n" -NoNewline
+        }
+
+        # Optional minimal runtime-only devcontainer track (Node 26, Python 3.15 with FTS5, az, bicep, terraform,
+        # @github/copilot CLI, and apex@apex-plugins installed in postCreateCommand).
+        if ($IncludeDevContainer) {
+            $devContainerPath = Join-Path $Destination '.devcontainer/devcontainer.json'
+            if (-not (Test-Path $devContainerPath) -or $Force) {
+                New-Item -ItemType Directory -Path (Split-Path $devContainerPath -Parent) -Force | Out-Null
+                $devContainerJson = @'
+{
+  "name": "APEX vNext Runtime",
+  "image": "mcr.microsoft.com/devcontainers/base:ubuntu",
+  "features": {
+    "ghcr.io/devcontainers/features/node:1": {
+      "version": "26"
+    },
+    "ghcr.io/devcontainers/features/python:1": {
+      "version": "3.15"
+    },
+    "ghcr.io/devcontainers/features/azure-cli:1": {
+      "installBicep": true
+    },
+    "ghcr.io/devcontainers/features/terraform:1": {},
+    "ghcr.io/devcontainers/features/github-cli:1": {}
+  },
+  "postCreateCommand": "python3 -c \"import sqlite3; c=sqlite3.connect(':memory:'); c.execute('CREATE VIRTUAL TABLE p USING fts5(x)')\" && npm install -g @github/copilot && copilot plugin marketplace add jonathan-vella/apex-plugins && copilot plugin install apex@apex-plugins"
+}
+'@
+                Set-Content -Path $devContainerPath -Value "$devContainerJson`n" -NoNewline
+                Write-Information 'Wrote optional runtime-only .devcontainer/devcontainer.json.' -InformationAction Continue
             }
         }
 
@@ -303,19 +331,8 @@ export default [{ files: ["**/*.js", "**/*.mjs", "**/*.cjs"], processor: skip }]
             Set-Content -Path $gitAttributesPath -Value "*.bicepparam text eol=lf`n" -NoNewline
         }
 
-        # The weekly upstream sync removes everything upstream doesn't have, except EXCLUDE_PATHS: without
-        # factory/ and the root app/modernization paths there, it deletes them; without .prettierignore, it reverts the lines added above.
-        Add-SyncExclusion -Path (Join-Path $Destination '.github/workflows/weekly-upstream-sync.yml') -Entries @(
-            'factory/',
-            'app/',
-            '.github/modernization/',
-            '.github/skills/',
-            '.github/instructions/contoso-university.instructions.md',
-            '.prettierignore'
-        )
-
         # The platform pipeline's workflows must sit in the repo root .github/, not in factory/. They run the kit's
-        # scripts from factory/ (KIT_DIR), and the sync and Prettier must leave them alone.
+        # scripts from factory/ (KIT_DIR).
         $pipelineWorkflows = @(Get-ChildItem -Path (Join-Path $kitRoot '.github/workflows') -Filter 'platform*.yml' -File -ErrorAction SilentlyContinue)
         if ($pipelineWorkflows.Count -gt 0) {
             $workflowsTarget = Join-Path $Destination '.github/workflows'
@@ -333,16 +350,6 @@ export default [{ files: ["**/*.js", "**/*.mjs", "**/*.cjs"], processor: skip }]
                 New-Item -ItemType Directory -Path (Split-Path $actionTarget -Parent) -Force | Out-Null
                 Copy-Item -Path (Join-Path $kitRoot ".github/actions/$action") -Destination $actionTarget -Recurse -Force
             }
-            $pipelineEntries = @($pipelineWorkflows | ForEach-Object { ".github/workflows/$($_.Name)" }) + @('.github/actions/guard/', '.github/actions/platform-session/')
-            Add-SyncExclusion -Path (Join-Path $Destination '.github/workflows/weekly-upstream-sync.yml') -Entries $pipelineEntries
-            if (Test-Path $prettierIgnore) {
-                $existing = Get-Content -Path $prettierIgnore -Raw
-                $missingIgnore = @($pipelineEntries | Where-Object { $existing -notmatch "(?m)^$([regex]::Escape($_))\s*$" })
-                if ($missingIgnore) {
-                    $lead = if ($existing.EndsWith("`n")) { '' } else { "`n" }
-                    Add-Content -Path $prettierIgnore -Value "${lead}`n# Platform pipeline (Import-Kit.ps1)`n$($missingIgnore -join "`n")`n" -NoNewline
-                }
-            }
             Write-Information "Installed the platform pipeline workflows in .github/ (they run the kit from factory/). Set it up with ./scripts/Initialize-PlatformPipeline.ps1." -InformationAction Continue
         }
     }
@@ -359,15 +366,15 @@ export default [{ files: ["**/*.js", "**/*.mjs", "**/*.cjs"], processor: skip }]
             & $archetypeImport @archetypeArguments
         }
 
-        # Runs on a fresh import and on a re-run alike, since the hook is repo config and not part of the archetype copy.
-        if ((Test-Path (Join-Path $Destination 'infra/bicep/university')) -and $PSCmdlet.ShouldProcess((Join-Path $Destination 'lefthook.yml'), 'Exclude the archetype and app from the iac-security-baseline hook')) {
+        # Runs on a fresh import and on a re-run alike if the repo uses lefthook.yml with iac-security-baseline.
+        if ((Test-Path (Join-Path $Destination 'infra/bicep/university')) -and (Test-Path (Join-Path $Destination 'lefthook.yml')) -and $PSCmdlet.ShouldProcess((Join-Path $Destination 'lefthook.yml'), 'Exclude the archetype and app from the iac-security-baseline hook')) {
             Add-HookExclusion -Path (Join-Path $Destination 'lefthook.yml') -Exclude @('infra/bicep/university/**', 'app/**', '.github/upgrades/**')
-            Add-SyncExclusion -Path (Join-Path $Destination '.github/workflows/weekly-upstream-sync.yml') -Entries @('lefthook.yml')
         }
     }
 
     Write-Host ''
     Write-Host 'Next, follow Step 1: Repo and preflight in the deployment guide: commit this import to a new branch, merge it into main, then sign in and create settings.'
+    Write-Host 'On your workstation, install the APEX vNext plugin once: copilot plugin marketplace add jonathan-vella/apex-plugins && copilot plugin install apex@apex-plugins'
 }
 finally {
     Remove-Item -Path $workDir -Recurse -Force -ErrorAction SilentlyContinue
