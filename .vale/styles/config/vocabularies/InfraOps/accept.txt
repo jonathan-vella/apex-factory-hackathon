@@ -6,6 +6,7 @@ agentic
 AHB
 AKS
 ALZ
+allowlist
 APEX
 Arc
 archetype
@@ -111,6 +112,7 @@ VM's
 VMs
 VNet
 VNets
+vNext
 WAF
 WSL
 azd
