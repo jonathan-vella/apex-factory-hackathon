@@ -113,7 +113,6 @@ function global:Invoke-WebRequest {
         'app/ContosoUniversity/ContosoUniversity.csproj',
         '.github/modernization/playbook.md',
         '.github/skills/sdk-container-publish/SKILL.md',
-        '.github/skills/apex-adapt-archetype/SKILL.md',
         '.github/instructions/contoso-university.instructions.md',
         'infra/bicep/university/main.bicepparam',
         '.github/workflows/platform.yml'
@@ -121,7 +120,9 @@ function global:Invoke-WebRequest {
         Assert-True (Test-Path (Join-Path $importDest $expectedRel)) "Import-Kit.ps1 missing expected path: $expectedRel"
     }
 
+    Assert-True (-not (Test-Path (Join-Path $importDest '.github/skills/apex-adapt-archetype'))) 'Import-Kit.ps1 must not copy .github/skills/apex-adapt-archetype (provided by apex@apex-plugins).'
     Assert-True (-not (Test-Path (Join-Path $importDest '.github/workflows/weekly-upstream-sync.yml'))) 'Import-Kit.ps1 must not create legacy weekly-upstream-sync.yml.'
+    Assert-True ($importOut -notmatch 'lefthook|weekly-upstream-sync') "Clean repo import should skip missing lefthook/sync files quietly: $importOut"
 
     $defaultsObj = Get-Content -Raw (Join-Path $importDest '.apex/defaults.json') | ConvertFrom-Json
     Assert-True ($defaultsObj.iac_tool -eq 'bicep' -and $defaultsObj.default_region -eq 'swedencentral') '.apex/defaults.json must set bicep and swedencentral defaults.'
@@ -177,6 +178,41 @@ function global:Invoke-WebRequest {
     Assert-True ($LASTEXITCODE -eq 0) "Import-Kit.ps1 -Force -ReplaceApp failed: $replaceAppOut"
     Assert-True ((Get-Content -Raw $csprojPath) -notmatch 'student edit') 'Import-Kit.ps1 -Force -ReplaceApp must overwrite app/ContosoUniversity.'
     Write-Output 'PASS: Import-Kit.ps1 populates clean vNext layout, .apex/defaults.json, optional devcontainer, evidence templates, and preserves app work on -Force'
+
+    # =========================================================================
+    # Scenario 1b: Import-Kit.ps1 against a legacy template repo (.github/agents + lefthook.yml)
+    # =========================================================================
+    $legacyDest = Join-Path $work 'legacy-import-test'
+    Copy-Item -Path $mockClean -Destination $legacyDest -Recurse -Force
+    New-Item -ItemType Directory -Path (Join-Path $legacyDest '.github/agents') -Force | Out-Null
+    Set-Content -Path (Join-Path $legacyDest '.github/agents/legacy.agent.md') -Value "# Legacy agent`n" -NoNewline
+    $legacyLefthook = @"
+pre-commit:
+  commands:
+    iac-security-baseline:
+      glob: "*.bicep"
+      run: echo ok
+"@
+    Set-Content -Path (Join-Path $legacyDest 'lefthook.yml') -Value "$legacyLefthook`n" -NoNewline
+    Invoke-GitLocal -Path $legacyDest -Arguments @('add', '-A') | Out-Null
+    Invoke-GitLocal -Path $legacyDest -Arguments @('commit', '--quiet', '-m', 'add legacy files') | Out-Null
+
+    $legacyRunner = @"
+`$ErrorActionPreference = 'Stop'
+function global:Invoke-WebRequest {
+    param([string] `$Uri, [string] `$OutFile, [switch] `$UseBasicParsing, [hashtable] `$Headers)
+    Copy-Item -LiteralPath '$($kitTarball.Replace("'", "''"))' -Destination `$OutFile -Force
+}
+& '$($importKitPath.Replace("'", "''"))' -Destination '$($legacyDest.Replace("'", "''"))'
+"@
+    $encodedLegacy = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($legacyRunner))
+    $legacyOut = & $pwsh -NoProfile -NonInteractive -EncodedCommand $encodedLegacy 2>&1 | Out-String
+    Assert-True ($LASTEXITCODE -eq 0) "Import-Kit.ps1 failed on legacy template repo: $legacyOut"
+    Assert-True (Test-Path (Join-Path $legacyDest 'infra/bicep/university/main.bicepparam')) 'Legacy import must populate infra/bicep/university.'
+    Assert-True (-not (Test-Path (Join-Path $legacyDest '.github/skills/apex-adapt-archetype'))) 'Legacy import must not copy .github/skills/apex-adapt-archetype.'
+    $patchedLefthook = Get-Content -Raw (Join-Path $legacyDest 'lefthook.yml')
+    Assert-True ($patchedLefthook -match 'exclude:\s*"\{infra/bicep/university/\*\*,app/\*\*,\.github/upgrades/\*\*\}"') "Legacy lefthook.yml must exclude archetype and app paths: $patchedLefthook"
+    Write-Output 'PASS: Import-Kit.ps1 supports legacy template repos and patches lefthook.yml exclusions'
 
     # =========================================================================
     # Scenario 2: Initialize-Workstation.ps1 auto-detection & bootstrap
