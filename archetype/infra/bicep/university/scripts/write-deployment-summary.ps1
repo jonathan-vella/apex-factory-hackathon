@@ -21,9 +21,8 @@
     evidence cannot change the document structure.
 
     Writing the summary is evidence only. It never means the deployment succeeded and never grants permission to
-    advance any workflow step. After writing, and only when apex-recall already shows an authorized Step 6 in
-    progress, the script records the artifact with `apex-recall checkpoint`. A missing or failing apex-recall leaves
-    the summary in place with a warning. The script does not start, force, transition or otherwise edit workflow state.
+    advance any workflow step. This script does not touch APEX workflow state; Step 7 runs evidence-led through
+    APEX (`/apex-resume` -> `apex:as-built`).
 
 .PARAMETER EnvName
     azd environment name, used to find the deployment record. Defaults to AZURE_ENV_NAME.
@@ -196,27 +195,6 @@ function Get-DeploymentEvidence {
     return $evidence
 }
 
-function Get-RecallEligibility {
-    # apex-recall must already show an authorized Step 6 in progress; this script never starts or advances a step.
-    $recall = Get-Command apex-recall -ErrorAction SilentlyContinue
-    if (-not $recall) { return [PSCustomObject]@{ Eligible = $false; Reason = 'apex-recall is not on PATH' } }
-    $text = & apex-recall show $ProjectName --json 2>$null
-    if ($LASTEXITCODE -ne 0) { return [PSCustomObject]@{ Eligible = $false; Reason = 'apex-recall show failed' } }
-    try { $show = ($text -join "`n") | ConvertFrom-Json -Depth 32 } catch { return [PSCustomObject]@{ Eligible = $false; Reason = 'apex-recall show returned unreadable output' } }
-    $status = Get-OptionalValue $show 'session.steps.6.status'
-    if ($status -notin @('in_progress', 'in-progress')) {
-        return [PSCustomObject]@{ Eligible = $false; Reason = 'apex-recall does not show Step 6 in progress' }
-    }
-    $readiness = Get-OptionalValue $show 'session.gate_readiness'
-    if ($readiness -and @($readiness.PSObject.Properties).Count -gt 0) {
-        $deployGate = Get-OptionalValue $readiness 'deploy.status'
-        if ($deployGate -notin @('current', 'exception-authorized')) {
-            return [PSCustomObject]@{ Eligible = $false; Reason = 'the apex-recall deploy gate is not current' }
-        }
-    }
-    return [PSCustomObject]@{ Eligible = $true; Reason = 'apex-recall shows Step 6 in progress with a current gate' }
-}
-
 if ([string]::IsNullOrWhiteSpace($EnvName)) {
     throw 'EnvName is required (AZURE_ENV_NAME is not set). Run this from azd, or pass -EnvName explicitly.'
 }
@@ -263,14 +241,6 @@ $imageRecord = if (-not $containerImage) { 'unverified (the tests reported no im
 elseif (-not $azdImage) { 'unverified (CONTAINER_IMAGE is not readable from the azd environment)' }
 elseif ($azdImage -eq $containerImage) { 'CONTAINER_IMAGE in the azd environment matches the tested image' }
 else { 'CONTAINER_IMAGE in the azd environment differs from the tested image' }
-
-$recall = Get-RecallEligibility
-$recallLine = if ($recall.Eligible) {
-    "eligible ($(ConvertTo-TableCell $recall.Reason)); the artifact is recorded with apex-recall checkpoint after this file is written and the result is reported on the console only; recording is not workflow completion"
-}
-else {
-    "not attempted ($(ConvertTo-TableCell $recall.Reason)); this summary remains evidence only"
-}
 
 $generatedAt = [DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ')
 $lines = [System.Collections.Generic.List[string]]::new()
@@ -338,7 +308,6 @@ Add-Line "| **Provisioning State** | $(ConvertTo-TableCell $provisioningState) |
 Add-Line "| **Readiness** | $readiness |"
 Add-Line "| **Application Telemetry** | $(ConvertTo-TableCell $telemetry) |"
 Add-Line "| **Container Image** | $(ConvertTo-TableCell $containerImage); $imageRecord |"
-Add-Line "| **APEX Recall Recording** | $recallLine |"
 Add-Line
 Add-Line 'Resource IDs are reduced to type and name. Tenant, subscription and identity IDs, full ARM IDs, tokens and secret-looking values are redacted from outputs and test details.'
 
@@ -487,23 +456,4 @@ Set-Content -LiteralPath $summaryPath -Value (($lines -join "`n") + "`n") -Encod
 Write-Host "Wrote $SummaryRelativePath (provisioning state: $provisioningState; readiness: $readiness; telemetry: $telemetry)."
 if (-not $verified) {
     Write-Warning "The summary was written without a verified deployment record ($($evidence.Reason)); it does not claim success."
-}
-
-if ($recall.Eligible) {
-    Push-Location -LiteralPath $repoRoot
-    try {
-        $recorded = & apex-recall checkpoint $ProjectName 6 phase_6_artifact --artifact $SummaryRelativePath --json 2>&1
-        if ($LASTEXITCODE -eq 0) {
-            Write-Host 'Recorded the summary artifact with apex-recall checkpoint. This is not step completion.'
-        }
-        else {
-            Write-Warning "apex-recall checkpoint exited $LASTEXITCODE; the summary is written but not recorded. Retry: apex-recall checkpoint $ProjectName 6 phase_6_artifact --artifact $SummaryRelativePath --json. Advancing a step belongs to the owning APEX workflow after its gates and human authorization. Output: $((($recorded | Out-String).Trim()))"
-        }
-    }
-    finally {
-        Pop-Location
-    }
-}
-else {
-    Write-Warning "The summary was not recorded with apex-recall: $($recall.Reason). The file remains as evidence; step state was not touched."
 }

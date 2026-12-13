@@ -23,9 +23,10 @@ As a member you need only **Deploy it**, **Inputs**, **Cost** and **Public-endpo
 from **Accepted lab risks and adopter obligations** on are reference for the people who run the kit.
 
 Provenance: the archetype was originally generated on APEX commit `c209d8b` (with `BRIEF.md` drafted at
-`bc96b7284eb116ab5c2ee71b9ba9510f4c22d99a`), then regenerated on 2026-10-20 in `apex-factory-coe` (`db65758`,
-synced to `jonathan-vella/apex` `c1755e1`). Attendees now run it with APEX vNext (`apex@apex-plugins` from
-[`jonathan-vella/apex-plugins`](https://github.com/jonathan-vella/apex-plugins)).
+`bc96b7284eb116ab5c2ee71b9ba9510f4c22d99a`), regenerated on 2026-10-20 in `apex-factory-coe` (`db65758`,
+synced to `jonathan-vella/apex` `c1755e1`), and updated with `scripts/write-deployment-summary.ps1` from
+`apex-factory-coe` (`2fab712`, removing the bare `apex-recall` PATH dependency). Attendees run it with
+APEX vNext (`apex@apex-plugins` from [`jonathan-vella/apex-plugins`](https://github.com/jonathan-vella/apex-plugins)).
 
 **App Service plan `P0v3` VNet integration:** confirmed supported (regional VNet integration is a
 Premium-tier App Service Plan feature, and P0v3 is a Premium v3 SKU); the Bicep wires
@@ -107,14 +108,10 @@ continue from there.
    otherwise write the Step 6 artifact, `postprovision` also runs `write-deployment-summary.ps1`:
    it writes `agent-output/university/06-deployment-summary.md` from the live deployment record
    (name, timing, outcome, resource types/names -- no tenant, subscription or full ARM resource
-   ID) and the post-deploy test results, then tries to mark Step 6 complete with `apex-recall`. If
-   `apex-recall` isn't on your PATH it still writes the file and prints the command to run
-   yourself before As-Built.
+   ID) and the post-deploy test results. It does not touch APEX workflow state.
 5. Run **As-Built** (Option A): select the `APEX` entry-point agent and run `/apex-resume` (or ask
    it to run Step 7 As-Built) so it delegates to the hidden `apex:as-built` specialist and produces
    the evidence-led `agent-output/university/07-*.md` documentation suite.
-6. Verify with APEX's `apex-recall` (or its current equivalent) that workflow state shows steps 1-7
-   complete.
 
 ### With APEX Deploy (optional advanced path)
 
@@ -257,8 +254,9 @@ This redaction, verified against this package with the real validators:
 - `validate-iac-handoff.mjs` (no `--skip-tree-hash`): `governance_attestation.l1m_ref.sha256`
   mismatches the redacted `04-policy-property-map.json`, and `tree_hash` over
   `infra/bicep/university/` reflects `apex-factory-coe` `db65758` until the handoff is re-emitted
-  after the kit fixes in `scripts/preflight.ps1` and `infra/bicep/university/README.md` ([#230](https://github.com/jonathan-vella/apex-factory-hackathon/issues/230),
-  [#231](https://github.com/jonathan-vella/apex-factory-hackathon/issues/231)).
+  after the updates to `scripts/preflight.ps1`, `scripts/write-deployment-summary.ps1`, and
+  `infra/bicep/university/README.md` ([#230](https://github.com/jonathan-vella/apex-factory-hackathon/issues/230),
+  [#231](https://github.com/jonathan-vella/apex-factory-hackathon/issues/231), `apex-factory-coe` `2fab712`).
 - `validate-challenger-findings.mjs --verify-cache`: **already fails on the unmodified source**
   (41 errors, intermediate `-pass*`/base sidecar files going stale as later passes revised the
   underlying documents -- normal APEX multi-pass history, not a redaction effect). Redaction adds

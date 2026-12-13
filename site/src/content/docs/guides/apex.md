@@ -61,7 +61,7 @@ Review the preview before running `azd provision`. Deployment waits for the SQL 
 
 ## Document
 
-In Copilot Chat, pick the **`APEX`** entry-point agent and run `/apex-resume` (or ask it to run Step 7 As-Built for the `university` project). It delegates to the hidden `apex:as-built` specialist to produce the `agent-output/university/07-*.md` documentation suite (for example `07-documentation-index.md`), recording what was actually deployed, and takes about 30 minutes. If `azd` prints an `apex-recall ...` command, run that first in its terminal.
+In Copilot Chat, pick the **`APEX`** entry-point agent and run `/apex-resume` (or ask it to run Step 7 As-Built for the `university` project). It delegates to the hidden `apex:as-built` specialist to produce the `agent-output/university/07-*.md` documentation suite (for example `07-documentation-index.md`), recording what was actually deployed, and takes about 30 minutes.
 
 ## If you'd rather skip the agents
 
