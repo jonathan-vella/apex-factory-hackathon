@@ -5,9 +5,9 @@
 Imports the CoE archetype's APEX project into a member's own repository, in one command.
 .DESCRIPTION
 Downloads this kit's archetype/ folder at -Ref straight from GitHub (the tarball REST API; no git
-clone, no auth needed for the public repo), and copies agent-output/university/,
-infra/bicep/university/ and .github/skills/apex-adapt-archetype/ into the matching paths of
--Destination. Refuses to overwrite an existing university project unless -Force. Reports a file count
+clone, no auth needed for the public repo), and copies agent-output/university/ and
+infra/bicep/university/ into the matching paths of -Destination (the /apex-adapt-archetype skill is
+provided by apex@apex-plugins). Refuses to overwrite an existing university project unless -Force. Reports a file count
 and a byte-level content hash over the copied infra/bicep/university/ tree so the member can compare
 it against the archetype's packaged tree hash -- a mismatch there is a known, already-documented
 drift (see archetype/README.md and PR #51), not something this script tries to resolve.
@@ -47,7 +47,6 @@ $KitOwner, $KitRepo = $KitRepository -split '/'
 $ImportItems = @(
     [PSCustomObject]@{ RelativePath = 'agent-output/university'; IsDirectory = $true }
     [PSCustomObject]@{ RelativePath = 'infra/bicep/university'; IsDirectory = $true }
-    [PSCustomObject]@{ RelativePath = '.github/skills/apex-adapt-archetype'; IsDirectory = $true }
 )
 
 function ConvertTo-NativePath {

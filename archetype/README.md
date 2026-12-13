@@ -38,8 +38,6 @@ archetype/
   BRIEF.md                           the brief pasted into APEX step 1
   README.md                          this file
   deploy.ps1                         no-agent fallback deploy
-  .github/skills/apex-adapt-archetype/
-    SKILL.md                         adapt skill; ends at `azd provision --preview`
   agent-output/university/           APEX's artifacts (about 95 files), copied in with
                                       04-governance-constraints.json and
                                       04-policy-property-map.json redacted
@@ -47,9 +45,10 @@ archetype/
                                       main.bicepparam, azure.yaml, modules/, scripts/)
 ```
 
-This mirrors APEX's own repo layout (`agent-output/{project}/`, `infra/bicep/{project}/`), so a
-member can copy the contents of `archetype/` straight into the matching paths of their own APEX
-repo and continue from there.
+The `/apex-adapt-archetype` skill is provided by `apex@apex-plugins`, not copied into the repo.
+This layout mirrors APEX's own repo layout (`agent-output/{project}/`, `infra/bicep/{project}/`), so a
+member can copy the contents of `archetype/` straight into the matching paths of their own repo and
+continue from there.
 
 ## Deploy it
 
@@ -66,9 +65,9 @@ repo and continue from there.
    ```
 
    This downloads `archetype/` at `-Ref` (default `main`) straight from GitHub (no git clone, no
-   auth needed for the public repo) and copies `agent-output/university/`, `infra/bicep/university/` and
-   `.github/skills/apex-adapt-archetype/` into the matching paths of `-Destination` (default:
-   the current repo). It refuses to overwrite an existing `university`
+   auth needed for the public repo) and copies `agent-output/university/` and `infra/bicep/university/`
+   into the matching paths of `-Destination` (default: the current repo; `/apex-adapt-archetype` comes
+   from `apex@apex-plugins`). It refuses to overwrite an existing `university`
    project unless you pass `-Force`, which loses your changes to it. It prints a file count and
    content hash for `infra/bicep/university/` so you can sanity-check the copy (the script's own byte
    check, not APEX's `tree_hash`). Without a repo checked out (for example, to import into another folder), download the
@@ -78,7 +77,7 @@ repo and continue from there.
    iwr "https://raw.githubusercontent.com/jonathan-vella/apex-factory-hackathon/main/archetype/Import-Archetype.ps1" -OutFile Import-Archetype.ps1; ./Import-Archetype.ps1 -Destination <path to the repo>
    ```
 
-   Or copy the three paths by hand if you'd rather not run a script from the kit repo.
+   Or copy the two paths by hand if you'd rather not run a script from the kit repo.
 3. Run the `/apex-adapt-archetype` skill in VS Code's **built-in agent mode** (not the `APEX` entry-point agent,
    which would route on to Step 6 Deploy), after signing in to both `az` and `azd` (`azd auth login
    --use-device-code`; `azd` keeps its own sign-in, separate from `az login`). Complete both sign-ins
@@ -111,23 +110,25 @@ repo and continue from there.
    ID) and the post-deploy test results, then tries to mark Step 6 complete with `apex-recall`. If
    `apex-recall` isn't on your PATH it still writes the file and prints the command to run
    yourself before As-Built.
-5. Run **As-Built** (select the `APEX` entry-point agent and run Step 7 As-Built) to generate
-   `agent-output/university/07-as-built.md`.
+5. Run **As-Built** (Option A): select the `APEX` entry-point agent and run `/apex-resume` (or ask
+   it to run Step 7 As-Built) so it delegates to the hidden `apex:as-built` specialist and produces
+   the evidence-led `agent-output/university/07-*.md` documentation suite.
 6. Verify with APEX's `apex-recall` (or its current equivalent) that workflow state shows steps 1-7
    complete.
 
 ### With APEX Deploy (optional advanced path)
 
-A member who prefers APEX to drive the deployment itself, instead of azd, can hand off to
-**APEX Deploy** (Step 6 via the `APEX` entry-point agent) against `infra/bicep/university/`
-after the governance refresh, the same way the `/apex-adapt-archetype` skill used to. This path
-works, but it is unsupported during the event and coaches do not support it. Use the `azd` path
-above for the hackathon.
+A member who prefers APEX to drive the deployment itself, instead of standalone `azd provision`, can
+hand off to **`apex:deploy`** (Step 6, routed through the `APEX` entry-point agent) against
+`infra/bicep/university/` after the governance refresh, the same way `/apex-adapt-archetype` used
+to. This path works, but it is unsupported during the event and coaches do not support it. Use the
+standalone `azd` path above for the hackathon (Option A: redacted CoE governance in the public kit,
+standalone `azd provision`, and evidence-led Step 7 via `APEX` / `/apex-resume` -> `apex:as-built`).
 
 **Tree hash ([#52](https://github.com/jonathan-vella/apex-factory-hackathon/issues/52), closed):** the
-packaged `infra/bicep/university/` tree hash matches the handoff APEX step `06b` re-emitted on 2026-10-20
+packaged `infra/bicep/university/` tree hash matches the handoff APEX Step 5 re-emitted on 2026-10-20
 (`node tools/scripts/validate-iac-handoff.mjs --tree-hash infra/bicep/university`: 19 files). The earlier
-hand-patched scripts are now APEX output. A deploy through `07b` wasn't run on this tree; the owner confirms that path works.
+hand-patched scripts are now APEX output. A deploy through `apex:deploy` wasn't run on this tree; the owner confirms that path works.
 
 ### Fallback (no agent, no azd)
 
@@ -316,6 +317,6 @@ row with no evidence in the repo.
 | Teardown | Done on 2026-10-08 and checked with fresh queries; `rg-management` kept | B09, "Done when"; #53 |
 | Previous package, on the Copilot harness (2026-10-20): `/apex-adapt-archetype`, then `azd provision` | Provisioned 12 resource types in 20m 2s, first run in a fresh repo | Owner's run |
 | Re-emitted handoff (2026-10-20) | `az deployment sub validate` at provider level against a live spoke: exit 0. Both handoff validators pass and the tree hash matches | CoE PR 19; [#52](https://github.com/jonathan-vella/apex-factory-hackathon/issues/52) |
-| APEX Deploy (`07b`) against the packaged tree | Not run on this tree. The owner confirms it works (2026-10-21) | Owner |
+| APEX Deploy (`apex:deploy`) against the packaged tree | Not run on this tree. The owner confirms it works (2026-10-21) | Owner |
 | Re-packaged archetype, incremental `azd provision` over the existing environment (2026-10-21) | Preflight passes on a re-run (your own MI is recognised). The what-if showed one create, the deployer role assignment. Provisioned in 5m 35s, hooks about 15 min more. Post-deploy tests 21 passed, 2 pending, 0 failed. The deployer now holds Monitoring Metrics Publisher on Application Insights ([#60](https://github.com/jonathan-vella/apex-factory-hackathon/issues/60)) | Owner's run |
 | `write-deployment-summary.ps1` (re-emitted version) | Ran live in that `azd provision`: wrote `06-deployment-summary.md`, redacted every identifier, and skipped `apex-recall` because it wasn't on PATH. Recording Step 6 to 7 in `apex-recall` wasn't run in this test; the owner confirms it works (2026-10-21) | [#52](https://github.com/jonathan-vella/apex-factory-hackathon/issues/52) |

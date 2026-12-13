@@ -28,7 +28,7 @@ Open Copilot Chat, select the **`APEX`** entry-point agent in the agent picker, 
 
 ## Get the archetype into your own repo
 
-You did this in [Step 1: Repo and preflight](../../deploy/set-up-your-repo/#12-import-the-kit) (or your team lead did it in Path B): you started from a clean private repo, and `Import-Kit.ps1` copied the kit into `factory/`, wrote `.apex/defaults.json` and `.github/copilot/settings.json`, enforced LF line endings on `*.bicepparam` in `.gitattributes`, and imported the archetype's APEX project into the repo root (`agent-output/university/`, `infra/bicep/university/` and the `/apex-adapt-archetype` skill). Edit and deploy only the root copy in `C:\src\<your-repo>`.
+You did this in [Step 1: Repo and preflight](../../deploy/set-up-your-repo/#12-import-the-kit) (or your team lead did it in Path B): you started from a clean private repo, and `Import-Kit.ps1` copied the kit into `factory/`, wrote `.apex/defaults.json` and `.github/copilot/settings.json`, enforced LF line endings on `*.bicepparam` in `.gitattributes`, and imported the archetype's APEX project into the repo root (`agent-output/university/` and `infra/bicep/university/`; `/apex-adapt-archetype` comes from `apex@apex-plugins`). Edit and deploy only the root copy in `C:\src\<your-repo>`.
 
 To redo only the archetype import, run `./factory/archetype/Import-Archetype.ps1 -Force` from `C:\src\<your-repo>`. `-Force` replaces your copy of the archetype, so you lose any changes you made to it.
 
@@ -61,7 +61,7 @@ Review the preview before running `azd provision`. Deployment waits for the SQL 
 
 ## Document
 
-In Copilot Chat, pick the **`APEX`** entry-point agent and ask it to run Step 7 As-Built for the `university` project. It delegates to the hidden `as-built` specialist to produce the `agent-output/university/07-*.md` documentation suite (for example `07-documentation-index.md`), recording what was actually deployed, and takes about 30 minutes. If `azd` prints an `apex-recall ...` command, run that first in its terminal.
+In Copilot Chat, pick the **`APEX`** entry-point agent and run `/apex-resume` (or ask it to run Step 7 As-Built for the `university` project). It delegates to the hidden `apex:as-built` specialist to produce the `agent-output/university/07-*.md` documentation suite (for example `07-documentation-index.md`), recording what was actually deployed, and takes about 30 minutes. If `azd` prints an `apex-recall ...` command, run that first in its terminal.
 
 ## If you'd rather skip the agents
 
@@ -80,7 +80,7 @@ $s = Get-Content .local/settings.json | ConvertFrom-Json
 ./archetype/deploy.ps1 -TenantId $s.tenantId -SubscriptionId $s.subscriptionId -Suffix $s.suffix
 ```
 
-The kit supports `azd` and this fallback. APEX Deploy (Step 6 via the `APEX` entry-point agent) also works, but it is unsupported during the event and coaches do not support it; use the `azd` path above.
+The kit supports `azd` and this fallback. `apex:deploy` (Step 6, routed through the `APEX` entry-point agent) also works, but it is unsupported during the event and coaches do not support it; use the `azd` path above.
 
 ## Older deployments
 
