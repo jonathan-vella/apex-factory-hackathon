@@ -222,7 +222,7 @@ function global:Invoke-WebRequest {
     $wsAst = [System.Management.Automation.Language.Parser]::ParseFile($wsScriptPath, [ref] $tokens, [ref] $parseErrors)
     Assert-True ($parseErrors.Count -eq 0) "Initialize-Workstation.ps1 has parse errors: $($parseErrors -join '; ')"
 
-    foreach ($fnName in @('Resolve-MemberIndexFromIp', 'Get-ExpectedDatacenterPrefix', 'Test-UsablePython')) {
+    foreach ($fnName in @('Resolve-MemberIndexFromIp', 'Get-ExpectedDatacenterPrefix', 'Get-InstalledToolVersion', 'Test-UsableNode', 'Test-UsableCopilot', 'Test-UsablePython')) {
         $fnAst = $wsAst.FindAll({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq $fnName }, $true) | Select-Object -First 1
         Assert-True ($null -ne $fnAst) "Missing function $fnName in Initialize-Workstation.ps1"
         . ([scriptblock]::Create($fnAst.Extent.Text))
@@ -232,8 +232,15 @@ function global:Invoke-WebRequest {
     Assert-True ((Resolve-MemberIndexFromIp -IpAddresses @('10.128.1.5')) -eq 257) '10.128.1.5 must resolve to MemberIndex 257.'
     Assert-True ((Get-ExpectedDatacenterPrefix -Index 3) -eq '10.10.3.0/24') 'Index 3 prefix must be 10.10.3.0/24.'
     Assert-True ((Get-ExpectedDatacenterPrefix -Index 257) -eq '10.128.1.0/24') 'Index 257 prefix must be 10.128.1.0/24.'
+    Assert-True (-not (Test-UsableNode -InstalledVersion ([version]'24.11.0'))) 'Test-UsableNode must reject Node 24.'
+    Assert-True (-not (Test-UsableNode -InstalledVersion ([version]'26.13.0'))) 'Test-UsableNode must reject Node <26.13.1.'
+    Assert-True (Test-UsableNode -InstalledVersion ([version]'26.13.1')) 'Test-UsableNode must accept Node 26.13.1.'
+    Assert-True (-not (Test-UsableCopilot -InstalledVersion ([version]'1.0.114'))) 'Test-UsableCopilot must reject Copilot CLI <1.0.115.'
+    Assert-True (Test-UsableCopilot -InstalledVersion ([version]'1.0.115')) 'Test-UsableCopilot must accept Copilot CLI 1.0.115.'
     Assert-True (-not (Test-UsablePython -CommandPath 'C:\Users\labadmin\AppData\Local\Microsoft\WindowsApps\python.exe')) 'Test-UsablePython must reject the WindowsApps Store alias.'
-    Assert-True (Test-UsablePython -CommandPath 'C:\Program Files\Python3\python.exe') 'Test-UsablePython must accept a real Python executable.'
+    Assert-True (-not (Test-UsablePython -CommandPath 'C:\Program Files\Python3\python.exe' -InstalledVersion ([version]'3.14.2') -HasFts5 $true)) 'Test-UsablePython must reject Python <3.15.0.'
+    Assert-True (-not (Test-UsablePython -CommandPath 'C:\Program Files\Python3\python.exe' -InstalledVersion ([version]'3.15.0') -HasFts5 $false)) 'Test-UsablePython must reject Python without SQLite FTS5.'
+    Assert-True (Test-UsablePython -CommandPath 'C:\Program Files\Python3\python.exe' -InstalledVersion ([version]'3.15.0') -HasFts5 $true) 'Test-UsablePython must accept Python >=3.15.0 with SQLite FTS5.'
 
     # Prepare a bare remote repo to act as the created student repo when git clone/push runs
     $bareRemote = Join-Path $work 'remote-apex-factory-m03.git'

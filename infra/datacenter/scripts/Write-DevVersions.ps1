@@ -60,7 +60,9 @@ try {
         'Azure CLI'                         = Get-NativeOutput -FilePath 'az' -ArgumentList '--version'
         'Bicep'                             = Get-NativeOutput -FilePath 'bicep' -ArgumentList '--version'
         'Node.js'                           = Get-NativeOutput -FilePath 'node' -ArgumentList '--version'
+        'GitHub Copilot CLI'                = Get-NativeOutput -FilePath 'copilot' -ArgumentList '--version'
         'Python'                            = Get-NativeOutput -FilePath 'python' -ArgumentList '--version'
+        'Python SQLite FTS5'                = Get-NativeOutput -FilePath 'python' -ArgumentList '-c', "import sqlite3; c=sqlite3.connect(':memory:'); c.execute('CREATE VIRTUAL TABLE p USING fts5(x)'); print('ok')"
         'Azure Developer CLI'               = Get-NativeOutput -FilePath 'azd' -ArgumentList 'version'
         '.NET SDKs'                         = Get-NativeOutput -FilePath 'dotnet' -ArgumentList '--list-sdks' -All
         '.NET Framework 4.8 Developer Pack' = if (Test-Path 'C:\Program Files (x86)\Reference Assemblies\Microsoft\Framework\.NETFramework\v4.8\mscorlib.dll') { 'installed' } else { 'not found' }

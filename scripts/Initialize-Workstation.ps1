@@ -2,11 +2,12 @@
 
 <#
 .SYNOPSIS
-Bootstraps vm-dev01 in one command: installs missing tools (node 24 LTS, Python 3, azd), signs in to GitHub/Azure/azd, auto-detects member index and subscriptions, creates or clones the student's private repository on main, imports the kit, writes local settings, and opens VS Code.
+Bootstraps vm-dev01 in one command: installs or upgrades missing tools (Node.js 26 LTS, GitHub Copilot CLI, Python 3.15+ with SQLite FTS5, azd), signs in to GitHub/Azure/azd, auto-detects member index and subscriptions, creates or clones the student's private repository on main, imports the kit, writes local settings, and opens VS Code.
 .DESCRIPTION
 Designed for students connecting to vm-dev01 through Azure Bastion (including on pre-existing vm-dev01 VMs deployed before
 the single-clone update):
-1. Installs Node.js 24 LTS, Python 3 and Azure Developer CLI (azd) machine-wide if they are missing on vm-dev01.
+1. Installs or upgrades Node.js 26 LTS (>=26.13.1), GitHub Copilot CLI (>=1.0.115), Python >=3.15.0 (with SQLite FTS5),
+   and Azure Developer CLI (azd) machine-wide if they are missing or outdated on vm-dev01.
 2. Signs in to GitHub CLI (with repo and workflow scopes), Azure CLI, and azd, configures git user.name and user.email,
    and sets AZURE_TOKEN_CREDENTIALS=AzureCliCredential.
 3. Auto-detects MemberIndex from vm-dev01's private IPv4 address (10.10.<n>.5 or 10.<128..191>.<0..255>.5), verifies the
@@ -44,7 +45,7 @@ Parent directory where the student repository is cloned. Defaults to C:\src on W
 .PARAMETER IncludeDevContainer
 Pass -IncludeDevContainer to Import-Kit.ps1 to write the optional minimal runtime-only .devcontainer/devcontainer.json track.
 .PARAMETER SkipToolInstall
-Skip checking and installing Node.js 24 LTS, Python 3 and Azure Developer CLI (azd).
+Skip checking and installing Node.js 26 LTS (>=26.13.1), GitHub Copilot CLI (>=1.0.115), Python >=3.15.0 (with SQLite FTS5), and Azure Developer CLI (azd).
 .PARAMETER SkipOpenCode
 Skip launching VS Code at the end of setup.
 .EXAMPLE
@@ -109,8 +110,46 @@ function Sync-SessionPath {
     }
 }
 
+function Get-InstalledToolVersion {
+    param(
+        [string] $CommandName,
+        [string[]] $Arguments = @('--version')
+    )
+    $cmd = Get-Command $CommandName -ErrorAction SilentlyContinue
+    if (-not $cmd -or -not $cmd.Source) { return $null }
+    if ($cmd.Source -match '(?i)[\\/]Microsoft[\\/]WindowsApps[\\/]') { return $null }
+    $out = & $cmd.Source @Arguments 2>&1 | Out-String
+    if ($LASTEXITCODE -eq 0 -and $out -match '(\d+\.\d+\.\d+)') {
+        return [version]$Matches[1]
+    }
+    return $null
+}
+
+function Test-UsableNode {
+    param(
+        [version] $MinimumVersion = [version]'26.13.1',
+        [version] $InstalledVersion = $null
+    )
+    $ver = if ($null -ne $InstalledVersion) { $InstalledVersion } else { Get-InstalledToolVersion -CommandName 'node' }
+    return ($null -ne $ver -and $ver -ge $MinimumVersion)
+}
+
+function Test-UsableCopilot {
+    param(
+        [version] $MinimumVersion = [version]'1.0.115',
+        [version] $InstalledVersion = $null
+    )
+    $ver = if ($null -ne $InstalledVersion) { $InstalledVersion } else { Get-InstalledToolVersion -CommandName 'copilot' }
+    return ($null -ne $ver -and $ver -ge $MinimumVersion)
+}
+
 function Test-UsablePython {
-    param([string] $CommandPath = '')
+    param(
+        [string] $CommandPath = '',
+        [version] $MinimumVersion = [version]'3.15.0',
+        [version] $InstalledVersion = $null,
+        [nullable[bool]] $HasFts5 = $null
+    )
     if (-not $CommandPath) {
         $cmd = Get-Command python -ErrorAction SilentlyContinue
         if (-not $cmd) { return $false }
@@ -119,7 +158,20 @@ function Test-UsablePython {
     if (-not $CommandPath) { return $false }
     # Windows 11 ships a Microsoft Store App Execution Alias at %LOCALAPPDATA%\Microsoft\WindowsApps\python.exe.
     if ($CommandPath -match '(?i)[\\/]Microsoft[\\/]WindowsApps[\\/]') { return $false }
-    return $true
+
+    $ver = $InstalledVersion
+    if ($null -eq $ver) {
+        $verOut = & $CommandPath --version 2>&1 | Out-String
+        if ($LASTEXITCODE -ne 0 -or $verOut -notmatch '(\d+\.\d+\.\d+)') { return $false }
+        $ver = [version]$Matches[1]
+    }
+    if ($ver -lt $MinimumVersion) { return $false }
+
+    if ($null -ne $HasFts5) {
+        return [bool]$HasFts5
+    }
+    $null = & $CommandPath -c "import sqlite3; c = sqlite3.connect(':memory:'); c.execute('CREATE VIRTUAL TABLE p USING fts5(x)')" 2>&1
+    return ($LASTEXITCODE -eq 0)
 }
 
 if (-not (Get-Command Install-MissingWorkstationTool -ErrorAction SilentlyContinue)) {
@@ -128,11 +180,12 @@ if (-not (Get-Command Install-MissingWorkstationTool -ErrorAction SilentlyContin
     param(
         [bool] $NeedNode,
         [bool] $NeedAzd,
-        [bool] $NeedPython = $false
+        [bool] $NeedPython = $false,
+        [bool] $NeedCopilot = $false
     )
-    if (-not $NeedNode -and -not $NeedAzd -and -not $NeedPython) { return }
+    if (-not $NeedNode -and -not $NeedAzd -and -not $NeedPython -and -not $NeedCopilot) { return }
     if (-not $IsWindows) {
-        throw 'Automatic installation of node, Python and azd is supported on Windows (vm-dev01) only. Install node 24 LTS, Python 3 and azd manually on this OS.'
+        throw 'Automatic installation of Node.js, GitHub Copilot CLI, Python and azd is supported on Windows (vm-dev01) only. Install Node.js 26 LTS (>=26.13.1), GitHub Copilot CLI (>=1.0.115), Python >=3.15.0 (with SQLite FTS5) and azd manually on this OS.'
     }
 
     $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
@@ -140,13 +193,16 @@ if (-not (Get-Command Install-MissingWorkstationTool -ErrorAction SilentlyContin
     $isAdmin = $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 
     $installScript = {
-        param([bool] $InstallNode, [bool] $InstallAzd, [bool] $InstallPython)
+        param([bool] $InstallNode, [bool] $InstallAzd, [bool] $InstallPython, [bool] $InstallCopilot)
         $ErrorActionPreference = 'Stop'
         $ProgressPreference = 'SilentlyContinue'
         $downloadDir = 'C:\LabTools\downloads'
         $nodeDir = 'C:\Program Files\nodejs'
         $pythonDir = 'C:\Program Files\Python3'
         $azdDir = 'C:\Program Files\Azure Dev CLI'
+        $minNodeVersion = [version]'26.13.1'
+        $minCopilotVersion = [version]'1.0.115'
+        $minPythonVersion = [version]'3.15.0'
         New-Item -ItemType Directory -Force -Path $downloadDir | Out-Null
 
         function Add-MachinePathEntry {
@@ -157,44 +213,74 @@ if (-not (Get-Command Install-MissingWorkstationTool -ErrorAction SilentlyContin
             }
         }
 
-        if ($InstallNode -and -not (Test-Path (Join-Path $nodeDir 'node.exe'))) {
-            Write-Host 'Installing Node.js 24 LTS on vm-dev01...'
+        if ($InstallNode) {
+            Write-Host "Installing Node.js 26 LTS (>= $minNodeVersion) on vm-dev01..."
             $releases = Invoke-RestMethod -Uri 'https://nodejs.org/dist/index.json' -UseBasicParsing
-            $node24 = $releases | Where-Object { $_.version -match '^v24\.' -and $_.lts } | Select-Object -First 1
-            if (-not $node24) {
-                throw 'No Node.js 24 LTS release found in https://nodejs.org/dist/index.json.'
+            $node26 = $releases | Where-Object { $_.version -match '^v26\.\d+\.\d+$' -and $_.lts -and ([version]$_.version.TrimStart('v') -ge $minNodeVersion) } | Select-Object -First 1
+            if (-not $node26) {
+                throw "No Node.js 26 LTS release (>= $minNodeVersion) found in https://nodejs.org/dist/index.json."
             }
-            $msiPath = Join-Path $downloadDir "node-$($node24.version)-x64.msi"
-            Invoke-WebRequest -Uri "https://nodejs.org/dist/$($node24.version)/node-$($node24.version)-x64.msi" -OutFile $msiPath -UseBasicParsing
+            $msiPath = Join-Path $downloadDir "node-$($node26.version)-x64.msi"
+            Invoke-WebRequest -Uri "https://nodejs.org/dist/$($node26.version)/node-$($node26.version)-x64.msi" -OutFile $msiPath -UseBasicParsing
             $proc = Start-Process -FilePath 'msiexec.exe' -ArgumentList @('/i', "`"$msiPath`"", '/qn', '/norestart') -PassThru -WindowStyle Hidden
             $null = $proc.Handle
             $proc.WaitForExit()
             if ($proc.ExitCode -notin 0, 3010) {
                 throw "Node.js installer failed with exit code $($proc.ExitCode)."
             }
+            Add-MachinePathEntry -Directory $nodeDir
         }
-        if ($InstallNode) { Add-MachinePathEntry -Directory $nodeDir }
 
-        if ($InstallPython -and -not (Test-Path (Join-Path $pythonDir 'python.exe'))) {
-            Write-Host 'Installing Python 3 on vm-dev01...'
-            $pythonPage = (Invoke-WebRequest -Uri 'https://www.python.org/downloads/windows/' -UseBasicParsing).Content
-            $pythonMatch = [regex]::Match($pythonPage, 'https://www\.python\.org/ftp/python/(3\.\d+\.\d+)/python-\1-amd64\.exe')
-            if (-not $pythonMatch.Success) {
-                throw 'No Python 3 Windows x64 installer found at https://www.python.org/downloads/windows/.'
+        if ($InstallCopilot) {
+            Write-Host "Installing GitHub Copilot CLI (>= $minCopilotVersion) on vm-dev01..."
+            if (($env:Path -split ';') -notcontains $nodeDir) {
+                $env:Path = "$nodeDir;$env:Path"
             }
-            $pythonVersion = $pythonMatch.Groups[1].Value
+            $npmCmd = Join-Path $nodeDir 'npm.cmd'
+            if (-not (Test-Path $npmCmd)) {
+                throw "npm.cmd was not found at '$npmCmd'. Install Node.js 26 LTS before GitHub Copilot CLI."
+            }
+            $proc = Start-Process -FilePath $npmCmd -ArgumentList @('install', '-g', '--prefix', "`"$nodeDir`"", '@github/copilot@latest') -PassThru -WindowStyle Hidden
+            $null = $proc.Handle
+            $proc.WaitForExit()
+            if ($proc.ExitCode -ne 0) {
+                throw "GitHub Copilot CLI installation failed with exit code $($proc.ExitCode)."
+            }
+            $copilotCmd = Join-Path $nodeDir 'copilot.cmd'
+            $copilotOut = & $copilotCmd --version 2>&1 | Out-String
+            if ($LASTEXITCODE -ne 0 -or $copilotOut -notmatch '(\d+\.\d+\.\d+)' -or ([version]$Matches[1] -lt $minCopilotVersion)) {
+                throw "GitHub Copilot CLI >= $minCopilotVersion is required, but verification returned: $copilotOut"
+            }
+            Add-MachinePathEntry -Directory $nodeDir
+        }
+
+        if ($InstallPython) {
+            Write-Host "Installing Python >= $minPythonVersion on vm-dev01..."
+            $pythonPage = (Invoke-WebRequest -Uri 'https://www.python.org/downloads/windows/' -UseBasicParsing).Content
+            $pythonMatches = [regex]::Matches($pythonPage, 'https://www\.python\.org/ftp/python/(3\.\d+\.\d+)/python-\1-amd64\.exe')
+            $pythonCandidate = $pythonMatches |
+                Where-Object { [version]$_.Groups[1].Value -ge $minPythonVersion } |
+                Sort-Object { [version]$_.Groups[1].Value } -Descending |
+                Select-Object -First 1
+            if (-not $pythonCandidate) {
+                throw "No Python >= $minPythonVersion Windows x64 installer found at https://www.python.org/downloads/windows/."
+            }
+            $pythonVersion = $pythonCandidate.Groups[1].Value
             $exePath = Join-Path $downloadDir "python-$pythonVersion-amd64.exe"
-            Invoke-WebRequest -Uri $pythonMatch.Value -OutFile $exePath -UseBasicParsing
+            Invoke-WebRequest -Uri $pythonCandidate.Value -OutFile $exePath -UseBasicParsing
             $proc = Start-Process -FilePath $exePath -ArgumentList @('/quiet', 'InstallAllUsers=1', 'PrependPath=1', 'Include_test=0', "TargetDir=`"$pythonDir`"") -PassThru -WindowStyle Hidden
             $null = $proc.Handle
             $proc.WaitForExit()
             if ($proc.ExitCode -notin 0, 3010) {
                 throw "Python installer failed with exit code $($proc.ExitCode)."
             }
-        }
-        if ($InstallPython) {
-            if ((Test-Path (Join-Path $pythonDir 'python.exe')) -and -not (Test-Path (Join-Path $pythonDir 'python3.exe'))) {
-                Copy-Item -Path (Join-Path $pythonDir 'python.exe') -Destination (Join-Path $pythonDir 'python3.exe') -Force
+            $pythonExe = Join-Path $pythonDir 'python.exe'
+            if (Test-Path $pythonExe) {
+                Copy-Item -Path $pythonExe -Destination (Join-Path $pythonDir 'python3.exe') -Force
+                $null = & $pythonExe -c "import sqlite3; c = sqlite3.connect(':memory:'); c.execute('CREATE VIRTUAL TABLE p USING fts5(x)')" 2>&1
+                if ($LASTEXITCODE -ne 0) {
+                    throw "Python at '$pythonExe' does not support SQLite FTS5."
+                }
             }
             Add-MachinePathEntry -Directory $pythonDir
             Add-MachinePathEntry -Directory (Join-Path $pythonDir 'Scripts')
@@ -215,11 +301,11 @@ if (-not (Get-Command Install-MissingWorkstationTool -ErrorAction SilentlyContin
     }
 
     if ($isAdmin) {
-        & $installScript $NeedNode $NeedAzd $NeedPython
+        & $installScript $NeedNode $NeedAzd $NeedPython $NeedCopilot
     }
     else {
-        Write-Information 'Elevating to Administrator to install missing workstation tools (node 24 LTS / Python 3 / azd)...'
-        $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes("& { $($installScript.ToString()) } $([int]$NeedNode) $([int]$NeedAzd) $([int]$NeedPython)"))
+        Write-Information 'Elevating to Administrator to install missing workstation tools (Node.js 26 LTS / GitHub Copilot CLI / Python 3.15+ / azd)...'
+        $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes("& { $($installScript.ToString()) } $([int]$NeedNode) $([int]$NeedAzd) $([int]$NeedPython) $([int]$NeedCopilot)"))
         $pwshExe = Join-Path $PSHOME 'pwsh.exe'
         $elevated = Start-Process -FilePath $pwshExe -ArgumentList @('-NoProfile', '-EncodedCommand', $encoded) -Verb RunAs -PassThru -Wait
         if ($elevated.ExitCode -ne 0) {
@@ -331,15 +417,16 @@ function Invoke-Git {
     }
 }
 
-# Step 1: Ensure node 24 LTS, Python 3 and azd are installed on pre-existing vm-dev01 VMs.
+# Step 1: Ensure Node.js 26 LTS (>=26.13.1), GitHub Copilot CLI (>=1.0.115), Python >=3.15.0 (with SQLite FTS5), and azd are installed on vm-dev01.
 Sync-SessionPath
 if (-not $SkipToolInstall) {
-    $needNode = $null -eq (Get-Command node -ErrorAction SilentlyContinue)
+    $needNode = -not (Test-UsableNode)
+    $needCopilot = -not (Test-UsableCopilot)
     $needAzd = $null -eq (Get-Command azd -ErrorAction SilentlyContinue)
     $needPython = -not (Test-UsablePython)
-    if ($needNode -or $needAzd -or $needPython) {
-        if ($PSCmdlet.ShouldProcess('vm-dev01', 'Install missing Node.js 24 LTS, Python 3 and/or Azure Developer CLI (azd)')) {
-            Install-MissingWorkstationTool -NeedNode $needNode -NeedAzd $needAzd -NeedPython $needPython
+    if ($needNode -or $needCopilot -or $needAzd -or $needPython) {
+        if ($PSCmdlet.ShouldProcess('vm-dev01', 'Install or upgrade Node.js 26 LTS, GitHub Copilot CLI, Python 3.15+ (with SQLite FTS5) and/or Azure Developer CLI (azd)')) {
+            Install-MissingWorkstationTool -NeedNode $needNode -NeedAzd $needAzd -NeedPython $needPython -NeedCopilot $needCopilot
         }
     }
 }
