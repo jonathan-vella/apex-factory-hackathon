@@ -92,17 +92,25 @@ Assert-True ($text -match 'Add-MachinePath -Directory \$pwshDir') 'Install-DevTo
 Assert-True ($text -match 'Add-MachinePath -Directory \$nodeDir') 'Install-DevTools.ps1 must add $nodeDir to the machine PATH.'
 Assert-True ($text -match 'Add-MachinePath -Directory \$pythonDir') 'Install-DevTools.ps1 must add $pythonDir to the machine PATH.'
 Assert-True ($text -match 'Add-MachinePath -Directory \$azdDir') 'Install-DevTools.ps1 must add $azdDir to the machine PATH.'
-Assert-True ($text -match 'nodejs\.org/dist/index\.json') 'Install-DevTools.ps1 must resolve Node.js 24 LTS from nodejs.org.'
-Assert-True ($text -match 'python\.org/downloads/windows/') 'Install-DevTools.ps1 must resolve Python 3 from python.org.'
+Assert-True ($text -match 'nodejs\.org/dist/index\.json') 'Install-DevTools.ps1 must resolve Node.js 26 LTS from nodejs.org.'
+Assert-True ($text -match "\^v26\\\." -and $text -match "26\.13\.1") 'Install-DevTools.ps1 must target Node.js 26 LTS (>=26.13.1).'
+Assert-True ($text -match '@github/copilot' -and $text -match "1\.0\.115") 'Install-DevTools.ps1 must install GitHub Copilot CLI (>=1.0.115).'
+Assert-True ($text -match 'python\.org/downloads/windows/' -and $text -match "3\.15\.0" -and $text -match 'fts5') 'Install-DevTools.ps1 must resolve Python >=3.15.0 from python.org and verify SQLite FTS5.'
 Assert-True ($text -match 'azuresdkartifacts\.z5\.web\.core\.windows\.net/azd/standalone/release/stable/azd-windows-amd64\.msi') 'Install-DevTools.ps1 must install Azure Developer CLI (azd).'
 Assert-True ($text -match 'ExtractToDirectory') 'Install-DevTools.ps1 must extract the PowerShell zip archive.'
 Assert-True ($text -match 'PowerShell 7 \(x64\)\.lnk') 'Install-DevTools.ps1 must create the PowerShell 7 Start Menu shortcut.'
 
-# Test-DevVm.ps1 must stay backwards-compatible with pre-existing VMs (deployed before node/python/azd were added to Install-DevTools.ps1)
+$writeVersionsPath = Join-Path $repoRoot 'infra/datacenter/scripts/Write-DevVersions.ps1'
+$writeVersionsText = Get-Content -Raw $writeVersionsPath
+Assert-True ($writeVersionsText -match "'GitHub Copilot CLI'") 'Write-DevVersions.ps1 must record GitHub Copilot CLI version.'
+Assert-True ($writeVersionsText -match "'Python SQLite FTS5'") 'Write-DevVersions.ps1 must record Python SQLite FTS5 support.'
+
+# Test-DevVm.ps1 must stay backwards-compatible with pre-existing VMs (deployed before node/python/azd/copilot were added to Install-DevTools.ps1)
 # so Test-Datacenter.ps1 passes 46/46 checks before a student runs Initialize-Workstation.ps1.
 $testDevVmPath = Join-Path $repoRoot 'infra/datacenter/scripts/Test-DevVm.ps1'
 $testDevVmText = Get-Content -Raw $testDevVmPath
 Assert-True ($testDevVmText -notmatch "Test-Tool -Name 'node'") 'Test-DevVm.ps1 must not fail pre-existing VMs before Initialize-Workstation.ps1 installs node.'
+Assert-True ($testDevVmText -notmatch "Test-Tool -Name 'copilot'") 'Test-DevVm.ps1 must not fail pre-existing VMs before Initialize-Workstation.ps1 installs copilot.'
 Assert-True ($testDevVmText -notmatch "Test-Tool -Name 'python'") 'Test-DevVm.ps1 must not fail pre-existing VMs before Initialize-Workstation.ps1 installs python.'
 Assert-True ($testDevVmText -notmatch "Test-Tool -Name 'azd'") 'Test-DevVm.ps1 must not fail pre-existing VMs before Initialize-Workstation.ps1 installs azd.'
 

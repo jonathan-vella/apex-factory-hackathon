@@ -14,7 +14,8 @@ sidebar:
 | ALZ | Azure Landing Zone: the governance and platform foundation for Azure workloads. ALZ-lite is this kit's smaller lab implementation. |
 | ALZ-lite | This kit's scaled-down Azure Landing Zone: management groups, a hub, central policies and per-member vending, built for a two-day event rather than a production estate. |
 | APEX | The agent-driven design tooling the CoE used to build the archetype. At the event an agent adapts the archetype to your tenant and documents it afterward; the APEX agents don't provision it. |
-| APEX agent | The single visible `APEX` entry-point agent installed from `apex@apex-plugins` (`jonathan-vella/apex-plugins`) via GitHub Copilot CLI, which coordinates hidden specialist agents (Requirements, Architect, Design, Governance, IaC Planner, CodeGen, Deploy, As-Built) and slash commands such as `/apex-onboard`, `/apex-health`, `/apex-start`, and `/apex-adapt-archetype`. |
+| APEX agent | The visible `APEX` entry-point agent from `apex@apex-plugins`, accompanied by the `apex-diagrams` renderer, `apex-rfi-rfp` pursuit engine and `apex-ops` operational skills. The official `microsoft-docs` and `azure` plugins are mandatory prerequisites. |
+| APEX companion package | A focused package in `jonathan-vella/apex-plugins`: use `apex-diagrams` for diagrams (with Mermaid fallback), `apex-rfi-rfp` for pursuits, and `apex-ops` for `/apex-adapt-archetype` and GitHub operations. |
 | Arc, Azure Arc | The service that projects an on-premises (or lab) server and its SQL Server instance into Azure as a manageable resource, enabling the migration assessment and the MI link. |
 | Archetype | The CoE's reference platform (App Service, ACR, SQL MI, Blob, Service Bus, Key Vault, Application Insights) that the modernized app runs on. |
 | As-Built | Documentation of the deployed design, configuration and decisions. APEX produces the `07-*.md` documentation suite. |
@@ -23,7 +24,7 @@ sidebar:
 | Azure CLI | The `az` command-line tool for Azure sign-in and resource operations. |
 | Azure Firewall | The shared hub firewall that routes traffic between datacenter and spoke and forwards DNS queries. |
 | Azure Monitor | Azure's monitoring platform, including Application Insights and Log Analytics. |
-| `azd` | The Azure Developer CLI. In C5 you deploy the archetype with `azd provision`; it's the only tool that changes Azure for the archetype. |
+| `azd` | The Azure Developer CLI. In C5 a person deploys the archetype with `azd provision`; APEX then reconciles that external deployment and records Step 6 complete before Step 7 As-Built. |
 | Bastion | Azure Bastion Standard in each datacenter. It's the only way into `vm-app01` and `vm-dev01`: the VMs have no public IPs, so you connect from the Azure portal in your browser. |
 | Business outcome | A result the university wants, such as secure by default. [The customer story](../../getting-started/customer-story/) lists six, and each challenge page says which it serves. |
 | CAF | Cloud Adoption Framework for Azure: guidance for cloud strategy, planning, readiness, adoption, governance and management. |

@@ -30,7 +30,7 @@ The modernized app needs somewhere to run. The CoE archetype is that place: App 
 
 The [APEX guide](../../guides/apex/) explains the adaptation and deployment flow. Open `C:\src\<your-repo>` in VS Code on `vm-dev01`:
 
-- <span class="sl-badge note">vm-dev01 · C:\src\\&lt;your-repo&gt;</span> — Check the archetype folders, sign in to `azd`, and run `/apex-adapt-archetype` and `APEX` (`/apex-resume` → `apex:as-built`) in Copilot Chat (Requirements 2, 3 and 5).
+- <span class="sl-badge note">vm-dev01 · C:\src\\&lt;your-repo&gt;</span> — Check the archetype folders, sign in to `azd`, run `/apex-adapt-archetype` from `apex-ops@apex-plugins`, and have APEX reconcile the external deployment before `/apex-resume` routes to Step 7 As-Built (Requirements 2, 3 and 5).
 - <span class="sl-badge note">vm-dev01 · C:\src\\&lt;your-repo&gt;\infra\bicep\university (pwsh)</span> — Run `./scripts/preflight.ps1` and `azd provision` in PowerShell 7 (Requirement 4).
 - <span class="sl-badge note">vm-dev01 · C:\src\\&lt;your-repo&gt;\factory (pwsh)</span> — Load `$s` (`$s = Get-Content .local/settings.json | ConvertFrom-Json`) and verify the deployed resources (Requirement 6).
 
@@ -48,14 +48,14 @@ The highlighted parts are what C5 adds to the spoke that vending created at T-1:
 
 1. **Watch the coach's demo** of the archetype's shape and the `/apex-adapt-archetype` flow.
 
-2. **Confirm the archetype is in your repo.** <span class="sl-badge note">vm-dev01 · C:\src\\&lt;your-repo&gt;</span> In `C:\src\<your-repo>` on `vm-dev01`, confirm `agent-output/university/` and `infra/bicep/university/` exist at the repo root (the `/apex-adapt-archetype` skill is provided by `apex@apex-plugins`). If they don't, run `./factory/archetype/Import-Archetype.ps1` from `C:\src\<your-repo>`.
+2. **Confirm the archetype is in your repo.** <span class="sl-badge note">vm-dev01 · C:\src\\&lt;your-repo&gt;</span> In `C:\src\<your-repo>` on `vm-dev01`, confirm `agent-output/university/` and `infra/bicep/university/` exist at the repo root (the `/apex-adapt-archetype` skill is provided by `apex-ops@apex-plugins`). If they don't, run `./factory/archetype/Import-Archetype.ps1` from `C:\src\<your-repo>`.
 
    Run `git status --short -- infra/bicep/university` before making C5 edits. It must print nothing: if C2's insecure `registry.bicep` edit remains, restore that file with `git restore --source=HEAD -- infra/bicep/university/modules/registry.bicep`.
 
 3. **Run the `/apex-adapt-archetype` skill on `vm-dev01`:** <span class="sl-badge note">vm-dev01 · C:\src\\&lt;your-repo&gt;</span> <span class="sl-badge">Copilot Chat (Agent)</span>
 
    1. Sign in to `azd` first, in PowerShell 7 (`pwsh`): `azd auth login --use-device-code`. `azd` keeps its own sign-in, separate from `az login`, and the skill stops without it. Skip this only if `azd` already says you're signed in.
-   2. Open Copilot Chat, set the mode to **Agent** (the built-in one, not the `APEX` entry-point agent) and type `/apex-adapt-archetype`. It reads your tenant ID, subscription ID and suffix from `factory/.local/settings.json` and asks you to confirm them. It checks that a spoke is already vended, runs a lightweight live governance check, creates an `azd` environment named after your suffix, and stops at `azd provision --preview`.
+   2. Open Copilot Chat, set the mode to **Agent** (the built-in one, not the `APEX` entry-point agent) and type `/apex-adapt-archetype`. The command requires `apex-ops@apex-plugins`. It reads your tenant ID, subscription ID and suffix from `factory/.local/settings.json` and asks you to confirm them. It checks that a spoke is already vended, runs a lightweight live governance check, creates an `azd` environment named after your suffix, and stops at `azd provision --preview`.
 
    Done when the skill shows the preview: its output ends with a list of the resources `azd` would create, and no error. Review the resource names for your suffix **before deploying**.
 
@@ -77,7 +77,7 @@ The highlighted parts are what C5 adds to the spoke that vending created at T-1:
 
    **Expected result:** `azd provision` returns without an error and `rg-university-<suffix>` exists.
 
-5. **Run As-Built.** <span class="sl-badge note">vm-dev01 · Copilot Chat (APEX)</span> When `azd provision` returns, in Copilot Chat in `C:\src\<your-repo>`, pick the **`APEX`** entry-point agent in the chat input area and run `/apex-resume` (or send `Run Step 7 As-Built to document the deployed state of the university project.`) so it delegates to the hidden `apex:as-built` specialist. It takes about 30 minutes: continue C6 meanwhile. Done when the `agent-output/university/07-*.md` As-Built suite exists (for example `07-documentation-index.md`).
+5. **Reconcile the external deployment, then run As-Built.** <span class="sl-badge note">vm-dev01 · Copilot Chat (APEX)</span> When `azd provision` returns, pick the **`APEX`** entry-point agent in `C:\src\<your-repo>` and ask it to reconcile the completed external deployment for `university`. APEX must verify the deployment and record Step 6 complete with `apex_session(action="complete_step")`. Only after it confirms that handoff, run `/apex-resume` so APEX routes to Step 7 As-Built; do not invoke the hidden `apex:as-built` specialist directly. It takes about 30 minutes: continue C6 meanwhile. Done when Step 6 is recorded complete and the `agent-output/university/07-*.md` As-Built suite exists (for example `07-documentation-index.md`).
 
 6. **Confirm the deployment and commit `agent-output/university/`,** <span class="sl-badge note">vm-dev01 · C:\src\\&lt;your-repo&gt;\factory (pwsh)</span> with your suffix:
 

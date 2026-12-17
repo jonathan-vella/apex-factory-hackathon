@@ -1,8 +1,22 @@
-from pathlib import Path
+import os
 import sys
+from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / ".github" / "skills" / "apex-python-diagrams" / "scripts"))
+ROOT = os.environ.get("APEX_DIAGRAMS_ROOT") or os.environ.get("APEX_PLUGIN_ROOT")
+COPILOT_HOME = Path(os.environ.get("COPILOT_HOME", Path.home() / ".copilot"))
+CANDIDATES = [
+    *([Path(ROOT) / "skills/apex-python-diagrams/scripts",
+       Path(ROOT) / "plugins/apex-diagrams/skills/apex-python-diagrams/scripts",
+       Path(ROOT).parent / "apex-diagrams/skills/apex-python-diagrams/scripts"] if ROOT else []),
+    *sorted((COPILOT_HOME / "installed-plugins").glob("*/apex-diagrams/skills/apex-python-diagrams/scripts")),
+    *sorted((Path.home() / ".copilot/installed-plugins").glob("*/apex-diagrams/skills/apex-python-diagrams/scripts")),
+    Path("plugins/apex-diagrams/skills/apex-python-diagrams/scripts"),
+]
+try:
+    SCRIPTS = next(path for path in CANDIDATES if path.is_dir())
+except StopIteration as exc:
+    raise RuntimeError("Install apex-diagrams@apex-plugins or set APEX_DIAGRAMS_ROOT.") from exc
+sys.path.insert(0, str(SCRIPTS.resolve()))
 
 from diagrams import Cluster, Diagram, Edge
 from diagrams.azure.compute import ContainerRegistries

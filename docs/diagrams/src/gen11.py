@@ -4,7 +4,7 @@ def lane(y,h,label): return box(30,y,1860,h,"#FAFBFC",SL,sw=1.5)+t(50,y+26,label
 add(lane(90,175,"UPSTREAM AND COE")+lane(280,230,"PUBLISHED KIT")+lane(525,410,"MEMBER WORKSPACE"))
 def repo(x,y,w,h,name,desc,fill="#FFFFFF",stroke=NAVY):
     return box(x,y,w,h,fill,stroke,sw=2)+gh(x+12,y+14,44)+t(x+70,y+38,name,19,"700",mw=w-80)+t(x+70,y+62,desc,15,fill=GR,mw=w-80)
-add(repo(40,125,520,100,"jonathan-vella/apex-plugins","APEX vNext plugin (apex@apex-plugins)"))
+add(repo(40,125,520,100,"jonathan-vella/apex-plugins","APEX: 4 focused packages + 2 prerequisites"))
 add(repo(900,125,600,100,"jonathan-vella/apex-factory-coe","Public CoE authoring repo; APEX steps 1-5"))
 add(arr("M560 175H900","net")+chip(730,175,310,"CoE authors the archetype with APEX",BL,size=12.5))
 add(box(900,315,600,185,"#FFFFFF",NAVY,sw=2)+gh(912,329,44)+t(970,353,"jonathan-vella/apex-factory-hackathon",19,"700",mw=520)+t(970,377,"Public hackathon kit",15,fill=GR))
@@ -30,7 +30,7 @@ add(fc(60,645,600,95,"factory/","Imported kit: scripts, infra, legacy app and ch
 add(fc(60,775,600,90,"factory/evidence/cNN/","Member challenge evidence",TLF))
 add(fc(800,645,670,80,"agent-output/university/","Imported CoE artifacts"))
 add(fc(800,745,670,80,"infra/bicep/university/","Imported CoE IaC and azd entrypoint"))
-add(fc(800,845,670,70,".github/skills/apex-adapt-archetype/","Adaptation skill"))
+add(fc(800,845,670,70,"apex-ops@apex-plugins","Installed /apex-adapt-archetype skill"))
 add(arr("M660 685H800","mig")+arr("M730 685V785H800","mig"))
 add(chip2(730,735,126,"Archetype","import",AM,AMF,12.5))
 add(box(1540,585,330,230,"#F2FAF8",TL,sw=2)+ic("user",1556,605,40)+t(1606,632,"Coach",19,"700")+t(1556,672,"Coach reads each member's",16)+t(1556,696,"evidence in that member's",16)+t(1556,720,"private repository.",16))

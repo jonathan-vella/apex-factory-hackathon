@@ -15,20 +15,27 @@ sidebar:
 
 APEX agents adapt the archetype template and document the result. They don't deploy it. Deployment is `azd provision`, run by you on `vm-dev01`. That's a design choice of this kit: a human approves every live change to Azure.
 
-## Install the APEX vNext plugin
+## Install APEX
 
-Install APEX (`apex@apex-plugins`) once via GitHub Copilot CLI on `vm-dev01`. VS Code, Copilot CLI, and GitHub Copilot App share the same `~/.copilot/installed-plugins/` store:
+Install the mandatory official prerequisites and all four focused APEX packages once via GitHub Copilot CLI on `vm-dev01`. VS Code, Copilot CLI, and GitHub Copilot App share the same `~/.copilot/installed-plugins/` store:
 
 ```powershell
+copilot plugin install microsoft-docs@awesome-copilot
+copilot plugin install azure@awesome-copilot
 copilot plugin marketplace add jonathan-vella/apex-plugins
 copilot plugin install apex@apex-plugins
+copilot plugin install apex-diagrams@apex-plugins
+copilot plugin install apex-rfi-rfp@apex-plugins
+copilot plugin install apex-ops@apex-plugins
 ```
 
-Open Copilot Chat, select the **`APEX`** entry-point agent in the agent picker, and run `/apex-health` to verify the plugin, `apex-mcp`, and `apex-azure-mcp`. Use `/apex-onboard` to add or update repository guardrails and `.apex/defaults.json`, or `/apex-start` when starting a new Azure workload from scratch. For full APEX vNext documentation, see [apexops.pro](https://apexops.pro/).
+`apex` owns the entry-point agent, workflow, offline `apex-mcp` server and `pretool-guard.mjs`. `apex-diagrams` owns the 4K Azure diagram renderer and falls back to Mermaid when its Python renderer is unavailable. `apex-rfi-rfp` owns pursuit work, and `apex-ops` owns `/apex-github-operations` and `/apex-adapt-archetype`. Skills come from installed plugins; the kit does not copy upstream APEX skill folders into `.github/skills/`.
+
+Open Copilot Chat, select the **`APEX`** entry-point agent, and run `/apex-health`. Use `/apex-onboard` to add or update repository guardrails and `.apex/defaults.json`, or `/apex-start` when starting a new Azure workload from scratch. For full APEX documentation, see [apexops.pro](https://apexops.pro/).
 
 ## Get the archetype into your own repo
 
-You did this in [Step 1: Repo and preflight](../../deploy/set-up-your-repo/#12-import-the-kit) (or your team lead did it in Path B): you started from a clean private repo, and `Import-Kit.ps1` copied the kit into `factory/`, wrote `.apex/defaults.json` and `.github/copilot/settings.json`, enforced LF line endings on `*.bicepparam` in `.gitattributes`, and imported the archetype's APEX project into the repo root (`agent-output/university/` and `infra/bicep/university/`; `/apex-adapt-archetype` comes from `apex@apex-plugins`). Edit and deploy only the root copy in `C:\src\<your-repo>`.
+You did this in [Step 1: Repo and preflight](../../deploy/set-up-your-repo/#12-import-the-kit) (or your team lead did it in Path B): you started from a clean private repo, and `Import-Kit.ps1` copied the kit into `factory/`, wrote `.apex/defaults.json` and `.github/copilot/settings.json`, enforced LF line endings on `*.bicepparam` in `.gitattributes`, and imported the archetype's APEX project into the repo root (`agent-output/university/` and `infra/bicep/university/`; `/apex-adapt-archetype` comes from `apex-ops@apex-plugins`). Edit and deploy only the root copy in `C:\src\<your-repo>`.
 
 To redo only the archetype import, run `./factory/archetype/Import-Archetype.ps1 -Force` from `C:\src\<your-repo>`. `-Force` replaces your copy of the archetype, so you lose any changes you made to it.
 
@@ -38,11 +45,17 @@ To redo only the archetype import, run `./factory/archetype/Import-Archetype.ps1
 
 ## Adapt and preview
 
-Run the `/apex-adapt-archetype` skill in VS Code's built-in agent mode on `vm-dev01`: open Copilot Chat, choose **Agent** in the mode picker (not the `APEX` entry-point agent, because this flow does not need the full 7-step orchestrator) and type `/apex-adapt-archetype`. It reads your tenant ID, subscription ID and suffix from `factory/.local/settings.json` and asks you to confirm them. The suffix is the random six-character string of lowercase letters and digits that `Initialize-Settings.ps1` gave you; don't change it, because every later `<suffix>` command and resource name uses it. The skill then checks a spoke is already vended for you (if it isn't, your team lead runs the `vending` stage for you; members can't), runs a lightweight check of your tenant's Deny policies against the archetype's packaged governance constraints, creates an `azd` environment, and stops at `azd provision --preview`.
+Run the `/apex-adapt-archetype` skill in VS Code's built-in agent mode on `vm-dev01`: open Copilot Chat, choose **Agent** in the mode picker (not the `APEX` entry-point agent, because this flow does not need the full 7-step orchestrator) and type `/apex-adapt-archetype`. This command requires `apex-ops@apex-plugins`. It reads your tenant ID, subscription ID and suffix from `factory/.local/settings.json` and asks you to confirm them. The suffix is the random six-character string of lowercase letters and digits that `Initialize-Settings.ps1` gave you; don't change it, because every later `<suffix>` command and resource name uses it. The skill then checks a spoke is already vended for you (if it isn't, your team lead runs the `vending` stage for you; members can't), runs a lightweight check of your tenant's Deny policies against the archetype's packaged governance constraints, creates an `azd` environment, and stops at `azd provision --preview`.
+
+## Understand the `pretool` and azd fence
+
+In an active APEX workspace, `pretool-guard.mjs` gives the APEX workflow precedence over generic upstream `azure-prepare`, `azure-validate`, `azure-deploy`, `azure-enterprise-infra-planner`, `azure-app-onboard` and `discover-azure-skills` calls. It blocks writes to repo-root `azure.yaml`, `.azure/` and `.copilot-azure/`; the archetype's manifest must stay co-located at `infra/{bicep|terraform}/{project}/azure.yaml` with `infra.path: .`.
+
+APEX permits fenced `azd env` and `azd provision --preview` calls from that co-located project directory before Step 6. Mutating `azd provision`, `up`, `deploy` and `down` calls, as well as mutating `az` or `terraform` tool calls, are blocked unless APEX has marked the target project's Step 6 as `in_progress`. This hook governs Copilot tool calls; it does not replace the explicit human deployment decision in the hackathon path.
 
 ## Provision
 
-Review the preview output and [C5's SQL MI licence check](../../challenges/c05-deploy-the-coe-archetype/#requirements), then run `azd provision` yourself in `C:\src\<your-repo>\infra\bicep\university` (where `azure.yaml` is), in the same terminal as preflight. If you closed it, open PowerShell 7 on `vm-dev01` at `C:\src\<your-repo>` and load the settings explicitly:
+Review the preview output and [C5's SQL MI licence check](../../challenges/c05-deploy-the-coe-archetype/#requirements), then run `azd provision` yourself in `C:\src\<your-repo>\infra\bicep\university` (where the co-located `azure.yaml` is), in the same terminal as preflight. If you closed it, open PowerShell 7 on `vm-dev01` at `C:\src\<your-repo>` and load the settings explicitly:
 
 ```powershell
 cd C:\src\<your-repo>\infra\bicep\university
@@ -59,9 +72,9 @@ Review the preview before running `azd provision`. Deployment waits for the SQL 
 
 :::
 
-## Document
+## Reconcile and document
 
-In Copilot Chat, pick the **`APEX`** entry-point agent and run `/apex-resume` (or ask it to run Step 7 As-Built for the `university` project). It delegates to the hidden `apex:as-built` specialist to produce the `agent-output/university/07-*.md` documentation suite (for example `07-documentation-index.md`), recording what was actually deployed, and takes about 30 minutes.
+After the human-run `azd provision` completes, select the **`APEX`** entry-point agent and ask it to reconcile the completed external deployment for the `university` project. APEX must verify the deployment, record Step 6 complete (`apex_session(action="complete_step")`) and only then route to Step 7 As-Built. Run `/apex-resume` after that handoff; do not select `apex:as-built` directly. Step 7 produces the `agent-output/university/07-*.md` documentation suite (for example `07-documentation-index.md`) from the verified deployed state and takes about 30 minutes.
 
 ## If you'd rather skip the agents
 

@@ -168,10 +168,10 @@ const step7Code = `code C:\\src\\<your-repo>`;
           [On <code>vm-dev01</code> — PowerShell 7 (<code>pwsh</code>)]
         </strong>{" "}
         Run <code>Initialize-Workstation.ps1</code> to bootstrap <code>vm-dev01</code> in one
-        command. It installs Node.js 24 LTS, Python 3 and <code>azd</code> if your VM was deployed
-        before they were added to <code>Install-DevTools.ps1</code>, signs you in to GitHub (
-        <code>repo,workflow</code> scopes), Azure CLI, and <code>azd</code>, sets{" "}
-        <code>AZURE_TOKEN_CREDENTIALS=AzureCliCredential</code>, detects your{" "}
+        command. It installs or upgrades Node.js 26 LTS (&gt;=26.13.1), GitHub Copilot CLI
+        (&gt;=1.0.115), Python 3.15+ (with SQLite FTS5), and <code>azd</code> if your VM needs them,
+        signs you in to GitHub (<code>repo,workflow</code> scopes), Azure CLI, and <code>azd</code>,
+        sets <code>AZURE_TOKEN_CREDENTIALS=AzureCliCredential</code>, detects your{" "}
         <code>MemberIndex</code> and workload subscription from the VM&apos;s private IP and
         datacenter network. It detects the shared hub subscription only after hub peering exists;
         for Path A, add it after vending as described in <a href="/deploy/vending/">Step 4</a>. It{" "}
@@ -207,15 +207,20 @@ const step7Code = `code C:\\src\\<your-repo>`;
     <li>
       <p>
         <strong>
-          [On <code>vm-dev01</code> — VS Code and APEX plugin]
+          [On <code>vm-dev01</code> — VS Code and APEX plugins]
         </strong>{" "}
-        Install the APEX vNext plugin once in PowerShell 7 on <code>vm-dev01</code> (shared across
-        Copilot CLI, VS Code, and Copilot App):{" "}
-        <code>copilot plugin marketplace add jonathan-vella/apex-plugins</code> followed by{" "}
-        <code>copilot plugin install apex@apex-plugins</code>. Then in VS Code, trust the workspace
-        authors when prompted, sign in to GitHub Copilot (<strong>Accounts</strong> icon &gt;{" "}
-        <strong>Sign in with GitHub to use GitHub Copilot</strong>), and configure the Upgrade agent
-        for local execution next to the app: in <strong>Extensions</strong>, enable{" "}
+        Install both official prerequisites and all four APEX packages once in PowerShell 7 on{" "}
+        <code>vm-dev01</code> (shared across Copilot CLI, VS Code, and Copilot App):{" "}
+        <code>copilot plugin install microsoft-docs@awesome-copilot</code>,{" "}
+        <code>copilot plugin install azure@awesome-copilot</code>,{" "}
+        <code>copilot plugin marketplace add jonathan-vella/apex-plugins</code>,{" "}
+        <code>copilot plugin install apex@apex-plugins</code>,{" "}
+        <code>copilot plugin install apex-diagrams@apex-plugins</code>,{" "}
+        <code>copilot plugin install apex-rfi-rfp@apex-plugins</code>, and{" "}
+        <code>copilot plugin install apex-ops@apex-plugins</code>. Then in VS Code, trust the
+        workspace authors when prompted, sign in to GitHub Copilot (<strong>Accounts</strong> icon
+        &gt; <strong>Sign in with GitHub to use GitHub Copilot</strong>), and configure the Upgrade
+        agent for local execution next to the app: in <strong>Extensions</strong>, enable{" "}
         <strong>GitHub Copilot upgrade</strong> and disable{" "}
         <strong>GitHub Copilot modernization</strong> (for Workspace) if installed. In Copilot Chat,
         set <strong>Session Target</strong> to <strong>Local</strong>, press <code>F1</code> &gt;{" "}
@@ -223,7 +228,7 @@ const step7Code = `code C:\\src\\<your-repo>`;
         <strong>Configure Model Access</strong> to allow your models, select{" "}
         <strong>Upgrade</strong> in the agent picker, and send <code>&quot;hello&quot;</code>. Also
         select <strong>APEX</strong> in the agent picker and run <code>/apex-health</code> to verify
-        the plugin and MCP servers.
+        the required plugins and MCP servers.
       </p>
     </li>
   </ol>

@@ -119,7 +119,7 @@ table; all ten required resource providers `Registered`.
 
 ## ⚠️ Pitfalls Checklist
 
-Based on [Azure Defaults Skill](../../.github/skills/apex-azure-defaults/SKILL.md):
+Based on the installed core APEX package's Azure defaults skill:
 
 - [x] Storage and Key Vault names fit 24 characters with the maximum 6-character suffix (18 and 20)
 - [x] Storage name has no hyphens

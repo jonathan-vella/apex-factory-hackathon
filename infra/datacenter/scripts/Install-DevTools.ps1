@@ -3,8 +3,9 @@
 Installs the developer tools on vm-dev01, machine-wide and silently.
 .DESCRIPTION
 Runs as a VM run command (Windows PowerShell 5.1) as SYSTEM. Creates C:\src, then installs VS Code
-(system installer), Git, the GitHub CLI, PowerShell 7, the Azure CLI, Bicep (standalone), Node.js 24 LTS,
-Python 3, the Azure Developer CLI (azd), the .NET 10 SDK, the .NET Framework 4.8 Developer Pack and the NuGet CLI
+(system installer), Git, the GitHub CLI, PowerShell 7, the Azure CLI, Bicep (standalone), Node.js 26 LTS (>=26.13.1),
+GitHub Copilot CLI (>=1.0.115), Python 3.15+ (with SQLite FTS5), the Azure Developer CLI (azd), the .NET 10 SDK,
+the .NET Framework 4.8 Developer Pack and the NuGet CLI
 from the vendors' official download locations. Tools that are already installed are skipped. Finally it clones the kit (public repo) to
 C:\src\factory if it isn't there yet, as a sparse checkout (non-cone patterns) that leaves out coach/,
 facilitator/, docs/, site/, test/ and the repo's documentation and lint tooling files. Everything the
@@ -91,6 +92,25 @@ function Add-MachinePath {
     }
 }
 
+function Get-CommandVersion {
+    param([string] $FilePath, [string[]] $ArgumentList)
+    if (-not (Test-Path $FilePath)) {
+        return $null
+    }
+    $prevErrorAction = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        $output = & $FilePath @ArgumentList 2>&1 | Out-String
+        if ($LASTEXITCODE -eq 0 -and $output -match '(\d+\.\d+\.\d+)') {
+            return [version]$Matches[1]
+        }
+    }
+    finally {
+        $ErrorActionPreference = $prevErrorAction
+    }
+    return $null
+}
+
 try {
     Write-LabLog "Run ID: $RunId"
     New-Item -ItemType Directory -Force -Path 'C:\src', $downloadDir | Out-Null
@@ -145,32 +165,70 @@ try {
     }
     Add-MachinePath -Directory $bicepDir
 
-    if (-not (Test-Path (Join-Path $nodeDir 'node.exe'))) {
+    $minNodeVersion = [version]'26.13.1'
+    $nodeExe = Join-Path $nodeDir 'node.exe'
+    $installedNode = Get-CommandVersion -FilePath $nodeExe -ArgumentList @('--version')
+    if (-not $installedNode -or $installedNode -lt $minNodeVersion) {
         $nodeReleases = Invoke-RestMethod -Uri 'https://nodejs.org/dist/index.json' -UseBasicParsing
-        $node24 = $nodeReleases | Where-Object { $_.version -match '^v24\.' -and $_.lts } | Select-Object -First 1
-        if (-not $node24) {
-            throw 'No Node.js 24 LTS release found in https://nodejs.org/dist/index.json.'
+        $node26 = $nodeReleases | Where-Object { $_.version -match '^v26\.\d+\.\d+$' -and $_.lts -and ([version]$_.version.TrimStart('v') -ge $minNodeVersion) } | Select-Object -First 1
+        if (-not $node26) {
+            throw "No Node.js 26 LTS release (>= $minNodeVersion) found in https://nodejs.org/dist/index.json."
         }
-        $nodeMsiUrl = "https://nodejs.org/dist/$($node24.version)/node-$($node24.version)-x64.msi"
-        $file = Get-Download -Url $nodeMsiUrl -FileName "node-$($node24.version)-x64.msi"
-        Install-Msi -Name "Node.js $($node24.version)" -Path $file
+        $nodeMsiUrl = "https://nodejs.org/dist/$($node26.version)/node-$($node26.version)-x64.msi"
+        $file = Get-Download -Url $nodeMsiUrl -FileName "node-$($node26.version)-x64.msi"
+        Install-Msi -Name "Node.js $($node26.version)" -Path $file
     }
     Add-MachinePath -Directory $nodeDir
 
-    if (-not (Test-Path (Join-Path $pythonDir 'python.exe'))) {
-        $pythonPage = (Invoke-WebRequest -Uri 'https://www.python.org/downloads/windows/' -UseBasicParsing).Content
-        $pythonMatch = [regex]::Match($pythonPage, 'https://www\.python\.org/ftp/python/(3\.\d+\.\d+)/python-\1-amd64\.exe')
-        if (-not $pythonMatch.Success) {
-            throw 'No Python 3 Windows x64 installer found at https://www.python.org/downloads/windows/.'
+    $minCopilotVersion = [version]'1.0.115'
+    $copilotCmd = Join-Path $nodeDir 'copilot.cmd'
+    $installedCopilot = Get-CommandVersion -FilePath $copilotCmd -ArgumentList @('--version')
+    if (-not $installedCopilot -or $installedCopilot -lt $minCopilotVersion) {
+        if (($env:Path -split ';') -notcontains $nodeDir) {
+            $env:Path = "$nodeDir;$env:Path"
         }
-        $pythonVersion = $pythonMatch.Groups[1].Value
-        $file = Get-Download -Url $pythonMatch.Value -FileName "python-$pythonVersion-amd64.exe"
+        $npmCmd = Join-Path $nodeDir 'npm.cmd'
+        Invoke-Installer -Name 'GitHub Copilot CLI' -FilePath $npmCmd -ArgumentList @('install', '-g', '--prefix', "`"$nodeDir`"", '@github/copilot@latest')
+        $installedCopilot = Get-CommandVersion -FilePath $copilotCmd -ArgumentList @('--version')
+        if (-not $installedCopilot -or $installedCopilot -lt $minCopilotVersion) {
+            throw "GitHub Copilot CLI >= $minCopilotVersion is required, but found '$installedCopilot'."
+        }
+    }
+
+    $minPythonVersion = [version]'3.15.0'
+    $pythonExe = Join-Path $pythonDir 'python.exe'
+    $installedPython = Get-CommandVersion -FilePath $pythonExe -ArgumentList @('--version')
+    if (-not $installedPython -or $installedPython -lt $minPythonVersion) {
+        $pythonPage = (Invoke-WebRequest -Uri 'https://www.python.org/downloads/windows/' -UseBasicParsing).Content
+        $pythonMatches = [regex]::Matches($pythonPage, 'https://www\.python\.org/ftp/python/(3\.\d+\.\d+)/python-\1-amd64\.exe')
+        $pythonCandidate = $pythonMatches |
+            Where-Object { [version]$_.Groups[1].Value -ge $minPythonVersion } |
+            Sort-Object { [version]$_.Groups[1].Value } -Descending |
+            Select-Object -First 1
+        if (-not $pythonCandidate) {
+            throw "No Python >= $minPythonVersion Windows x64 installer found at https://www.python.org/downloads/windows/."
+        }
+        $pythonVersion = $pythonCandidate.Groups[1].Value
+        $file = Get-Download -Url $pythonCandidate.Value -FileName "python-$pythonVersion-amd64.exe"
         Invoke-Installer -Name "Python $pythonVersion" -FilePath $file -ArgumentList '/quiet', 'InstallAllUsers=1', 'PrependPath=1', 'Include_test=0', "TargetDir=`"$pythonDir`""
     }
     # The official Windows installer ships python.exe but not python3.exe; copy the launcher stub
     # so `python3` resolves here ahead of the Windows 11 Microsoft Store alias in WindowsApps.
-    if ((Test-Path (Join-Path $pythonDir 'python.exe')) -and -not (Test-Path (Join-Path $pythonDir 'python3.exe'))) {
-        Copy-Item -Path (Join-Path $pythonDir 'python.exe') -Destination (Join-Path $pythonDir 'python3.exe') -Force
+    if (Test-Path $pythonExe) {
+        Copy-Item -Path $pythonExe -Destination (Join-Path $pythonDir 'python3.exe') -Force
+        $prevErrorAction = $ErrorActionPreference
+        $ErrorActionPreference = 'Continue'
+        try {
+            & $pythonExe -c "import sqlite3; c = sqlite3.connect(':memory:'); c.execute('CREATE VIRTUAL TABLE p USING fts5(x)')" 2>&1 | Out-Null
+            $fts5Exit = $LASTEXITCODE
+        }
+        finally {
+            $ErrorActionPreference = $prevErrorAction
+        }
+        if ($fts5Exit -ne 0) {
+            throw "Python at $pythonExe does not support SQLite FTS5."
+        }
+        Write-LabLog 'Verified Python SQLite FTS5 support.'
     }
     Add-MachinePath -Directory $pythonDir
     Add-MachinePath -Directory (Join-Path $pythonDir 'Scripts')
