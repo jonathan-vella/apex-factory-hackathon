@@ -26,7 +26,7 @@ Provenance: the archetype was originally generated on APEX commit `c209d8b` (wit
 `bc96b7284eb116ab5c2ee71b9ba9510f4c22d99a`), regenerated on 2026-10-20 in `apex-factory-coe` (`db65758`,
 synced to `jonathan-vella/apex` `c1755e1`), and updated with `scripts/write-deployment-summary.ps1` from
 `apex-factory-coe` (`2fab712`, removing the bare `apex-recall` PATH dependency). Attendees run it with
-APEX vNext (`apex@apex-plugins` from [`jonathan-vella/apex-plugins`](https://github.com/jonathan-vella/apex-plugins)).
+APEX (`apex@apex-plugins`, `apex-diagrams@apex-plugins`, `apex-rfi-rfp@apex-plugins` and `apex-ops@apex-plugins` from [`jonathan-vella/apex-plugins`](https://github.com/jonathan-vella/apex-plugins), plus the mandatory `microsoft-docs@awesome-copilot` and `azure@awesome-copilot` prerequisites).
 
 **App Service plan `P0v3` VNet integration:** confirmed supported (regional VNet integration is a
 Premium-tier App Service Plan feature, and P0v3 is a Premium v3 SKU); the Bicep wires
@@ -46,7 +46,7 @@ archetype/
                                       main.bicepparam, azure.yaml, modules/, scripts/)
 ```
 
-The `/apex-adapt-archetype` skill is provided by `apex@apex-plugins`, not copied into the repo.
+The `/apex-adapt-archetype` skill is provided by `apex-ops@apex-plugins`, not copied into the repo.
 This layout mirrors APEX's own repo layout (`agent-output/{project}/`, `infra/bicep/{project}/`), so a
 member can copy the contents of `archetype/` straight into the matching paths of their own repo and
 continue from there.
@@ -55,7 +55,7 @@ continue from there.
 
 ### With APEX + azd (primary)
 
-1. Create a clean private repo as described on the site's [Set up your repo](https://factory.apexops.pro/deploy/set-up-your-repo/) page, and install `apex@apex-plugins` once via GitHub Copilot CLI (`copilot plugin marketplace add jonathan-vella/apex-plugins` and `copilot plugin install apex@apex-plugins`). There's no pinned tag or release: the kit always imports from `main`.
+1. Create a clean private repo as described on the site's [Set up your repo](https://factory.apexops.pro/deploy/set-up-your-repo/) page, then install `microsoft-docs@awesome-copilot`, `azure@awesome-copilot`, and all four `apex-plugins` packages. There's no pinned kit tag or release: the kit always imports from `main`.
 2. Import this folder into that repo. Members normally don't run this by hand:
    `scripts/Import-Kit.ps1` (see the site's [Set up your repo](https://factory.apexops.pro/deploy/set-up-your-repo/) page) imports the kit into `factory/`, writes `.apex/defaults.json` and `.github/copilot/settings.json`, and
    then runs this script for them. To redo only the archetype import, run this from your repo root
@@ -68,7 +68,7 @@ continue from there.
    This downloads `archetype/` at `-Ref` (default `main`) straight from GitHub (no git clone, no
    auth needed for the public repo) and copies `agent-output/university/` and `infra/bicep/university/`
    into the matching paths of `-Destination` (default: the current repo; `/apex-adapt-archetype` comes
-   from `apex@apex-plugins`). It refuses to overwrite an existing `university`
+   from `apex-ops@apex-plugins`). It refuses to overwrite an existing `university`
    project unless you pass `-Force`, which loses your changes to it. It prints a file count and
    content hash for `infra/bicep/university/` so you can sanity-check the copy (the script's own byte
    check, not APEX's `tree_hash`). Without a repo checked out (for example, to import into another folder), download the
@@ -102,16 +102,17 @@ continue from there.
    `azd down`, APEX Deploy (Step 6), or anything else that writes to Azure: running the deployment
    is the member's own decision. `azd` stores the tenant and subscription IDs it was given in the
    gitignored `.azure/<env>/.env`: expected, not a leak.
-4. Review the preview, then run `azd provision` yourself (from `infra/bicep/university/`, same
+4. Review the preview, then run `azd provision` yourself (from the co-located `infra/bicep/university/`, same
    shell session) to deploy. It takes about 20 minutes. The `preprovision`/`postprovision` hooks run `preflight.ps1` and
    `postdeploy-tests.ps1` automatically. Because `azd` bypasses APEX Deploy (Step 6), which would
    otherwise write the Step 6 artifact, `postprovision` also runs `write-deployment-summary.ps1`:
    it writes `agent-output/university/06-deployment-summary.md` from the live deployment record
    (name, timing, outcome, resource types/names -- no tenant, subscription or full ARM resource
    ID) and the post-deploy test results. It does not touch APEX workflow state.
-5. Run **As-Built** (Option A): select the `APEX` entry-point agent and run `/apex-resume` (or ask
-   it to run Step 7 As-Built) so it delegates to the hidden `apex:as-built` specialist and produces
-   the evidence-led `agent-output/university/07-*.md` documentation suite.
+5. Reconcile the external deployment with the `APEX` entry-point agent. APEX must verify the live
+   result and record Step 6 complete with `apex_session(action="complete_step")`. Only after that
+   handoff, run `/apex-resume` so Step 7 As-Built produces the evidence-led
+   `agent-output/university/07-*.md` documentation suite; do not select `apex:as-built` directly.
 
 ### With APEX Deploy (optional advanced path)
 

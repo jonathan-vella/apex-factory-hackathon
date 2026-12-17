@@ -7,7 +7,7 @@ Imports the CoE archetype's APEX project into a member's own repository, in one 
 Downloads this kit's archetype/ folder at -Ref straight from GitHub (the tarball REST API; no git
 clone, no auth needed for the public repo), and copies agent-output/university/ and
 infra/bicep/university/ into the matching paths of -Destination (the /apex-adapt-archetype skill is
-provided by apex@apex-plugins). Refuses to overwrite an existing university project unless -Force. Reports a file count
+provided by apex-ops@apex-plugins). Refuses to overwrite an existing university project unless -Force. Reports a file count
 and a byte-level content hash over the copied infra/bicep/university/ tree so the member can compare
 it against the archetype's packaged tree hash -- a mismatch there is a known, already-documented
 drift (see archetype/README.md and PR #51), not something this script tries to resolve.
@@ -195,7 +195,7 @@ try {
 
     Write-Host ''
     Write-Host "Imported archetype/ from $KitOwner/$KitRepo@$Ref into '$Destination'."
-    Write-Host 'Next: open this repo in VS Code, ensure apex@apex-plugins is installed, choose the built-in Agent mode in Copilot Chat and run /apex-adapt-archetype.'
+    Write-Host 'Next: open this repo in VS Code, ensure apex-ops@apex-plugins is installed, choose the built-in Agent mode in Copilot Chat and run /apex-adapt-archetype.'
 }
 finally {
     Remove-Item -Path $workDir -Recurse -Force -ErrorAction SilentlyContinue

@@ -13,7 +13,7 @@ AI coding agents write Bicep and run Azure CLI commands in seconds. When an engi
 
 That is why Azure Landing Zones are mandatory in the era of agentic AI. In this factory, two layers protect Contoso University's platform:
 
-1. **Layer 1 (APEX plugin and repository guardrails):** `apex@apex-plugins` applies secure-by-default rules (`publicNetworkAccess: 'Disabled'`, TLS 1.2, managed identity over keys), runs IaC security validation via `apex_iac`, blocks unapproved mutating `az`/`azd`/`terraform` calls through `pretool-guard.mjs`, and supports optional repo hooks via `/apex-onboard`.
+1. **Layer 1 (APEX packages and repository guardrails):** the core `apex@apex-plugins` package applies secure-by-default rules (`publicNetworkAccess: 'Disabled'`, TLS 1.2, managed identity over keys), runs IaC security validation via `apex_iac`, blocks unapproved mutating `az`/`azd`/`terraform` calls through `pretool-guard.mjs`, and supports optional repo hooks via `/apex-onboard`. The split also supplies `apex-diagrams`, `apex-rfi-rfp` and `apex-ops`, with the `microsoft-docs` and `azure` plugins as mandatory prerequisites.
 2. **Layer 2 (Azure Landing Zone control-plane guardrails):** The ALZ-lite policies assigned at `mg-factory-corp` during Step 2 (`foundation`) enforce `Deny` rules in Azure Resource Manager. Even if an agent bypasses local hooks or runs `az` commands directly against your vended `rg-spoke`, Azure blocks the deployment.
 
 **Business context.** Tomás, the security lead, wants to use GitHub Copilot to speed up delivery, but he will not let an AI agent near student records unless the platform itself rejects insecure configurations. C2 is where each member proves to him that both guardrail layers work.
@@ -30,7 +30,7 @@ That is why Azure Landing Zones are mandatory in the era of agentic AI. In this 
 
 **Fixed by the kit.**
 
-- The `apex@apex-plugins` plugin (`APEX` entry-point agent, `apex_iac` security baseline validator, and `pretool-guard.mjs` hook) and `.apex/defaults.json` at the root of `C:\src\<your-repo>`.
+- The two official prerequisite plugins, all four APEX packages and `.apex/defaults.json` at the root of `C:\src\<your-repo>`.
 - The CoE archetype Bicep templates in `infra/bicep/university/` at the root of `C:\src\<your-repo>`.
 - The foundation built before the event: ALZ-lite's management groups (`mg-factory`, `mg-factory-platform`, `mg-factory-corp`), the shared hub (`vnet-hub`, `afw-hub` with DNS proxy, central private DNS zones), the core policies at `mg-factory-corp`, and your vended spoke (`rg-spoke`, `vnet-spoke`, peering and route tables).
 
@@ -42,7 +42,7 @@ That is why Azure Landing Zones are mandatory in the era of agentic AI. In this 
 
 Open `C:\src\<your-repo>` in VS Code on `vm-dev01` and use Copilot Chat plus a PowerShell 7 (`pwsh`) terminal:
 
-- <span class="sl-badge note">vm-dev01 · C:\src\\&lt;your-repo&gt; (Copilot Chat / pwsh)</span> — Layer 1 APEX plugin check (`/apex-health`), `/apex-onboard` (optional), and security baseline validation on `infra/bicep/university` (Requirement 1).
+- <span class="sl-badge note">vm-dev01 · C:\src\\&lt;your-repo&gt; (Copilot Chat / pwsh)</span> — Layer 1 APEX package check (`/apex-health`), `/apex-onboard` (optional), and security baseline validation on `infra/bicep/university` (Requirement 1).
 - <span class="sl-badge note">vm-dev01 · C:\src\\&lt;your-repo&gt;\factory (pwsh)</span> — Layer 2 Azure CLI policy checks and `Test-Connectivity.ps1` (Requirements 2 and 3).
 
 :::
