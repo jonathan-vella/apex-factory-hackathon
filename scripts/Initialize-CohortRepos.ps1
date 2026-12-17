@@ -479,13 +479,18 @@ foreach ($member in $targetMembers) {
             $initCmd
             '```'
             ""
-            "## Install the APEX plugin (vNext)"
+            "## Install APEX"
             ""
-            "Install ``apex@apex-plugins`` once in GitHub Copilot CLI (shared with VS Code and Copilot App), then verify with ``/apex-health``:"
+            "Install the mandatory prerequisites and all four APEX packages once in GitHub Copilot CLI (shared with VS Code and Copilot App), then verify with ``/apex-health``:"
             ""
             '```powershell'
+            'copilot plugin install microsoft-docs@awesome-copilot'
+            'copilot plugin install azure@awesome-copilot'
             'copilot plugin marketplace add jonathan-vella/apex-plugins'
             'copilot plugin install apex@apex-plugins'
+            'copilot plugin install apex-diagrams@apex-plugins'
+            'copilot plugin install apex-rfi-rfp@apex-plugins'
+            'copilot plugin install apex-ops@apex-plugins'
             '```'
         ) -join "`n"
         "$handoffContent`n" | Set-Content -Path $handoffFile -Encoding utf8NoBOM

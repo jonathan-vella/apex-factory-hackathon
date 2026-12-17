@@ -61,9 +61,7 @@ Rehearsal teardown previously retained it; final deletion has not been evidenced
 
 **APEX contract result:** supported decision logging records this owner acceptance but permits no approval,
 Step 4 completion, CodeGen, Azure change or deployment. The
-[review lifecycle](../../.github/skills/apex-azure-defaults/references/adversarial-review-protocol.md#review-lifecycle)
-and [Planner approval contract](../../.github/skills/apex-iac-common/references/iac-planner-approval-gate.md)
-block unresolved must-fix findings. The
+the core APEX package's review lifecycle and Planner approval contract block unresolved must-fix findings. The
 [runtime completion check](../../tools/apex-recall/src/apex_recall/commands/complete_step.py#L133)
 rejects them independently of risk decisions. `--allow-missing-challenger` applies only to missing reviews;
 `--plan-review` selects evidence, not an exception. Neither permits bypassing pass9.
@@ -75,9 +73,8 @@ expiry/revocation conditions, and exactly which gates a recorded exception can p
 must-fix severity and distinguish accepted risk from technical closure, without waiving non-negotiable baseline or
 governance requirements. The owner must reconcile the review lifecycle, Planner gate-3 contract, workflow graph and
 `complete-step` / `transition --complete` enforcement before such an exception can authorize advancement.
-Specifically, `gate-3`'s `plan-readiness` precondition in the
-[workflow graph](../../.github/skills/apex-workflow-engine/templates/workflow-graph.json)
-requires `challenger.exit_criteria == 'all-passes-APPROVED'` and otherwise stays at Step 4. Any owner-authorized
+Specifically, `gate-3`'s `plan-readiness` precondition in the core APEX workflow graph requires
+`challenger.exit_criteria == 'all-passes-APPROVED'` and otherwise stays at Step 4. Any owner-authorized
 lab-exception change must define a legitimate alternative attestation while preserving pass9's must-fix, and
 reconcile it with the runtime rejection above; setting an approval flag alone cannot satisfy either contract.
 That contract change is not authorized here; no validator, workflow or review is changed. The current decision alone

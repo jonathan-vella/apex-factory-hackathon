@@ -10,7 +10,7 @@ infra/, archetype/, app/, db/, templates/, .github/modernization/ and .github/sk
 into <Destination>/factory/, pre-populates factory/evidence/ with the challenge working templates, and copies
 app/ContosoUniversity, .github/modernization/, .github/skills/* and .github/instructions/contoso-university.instructions.md
 into the repo root so the entire hackathon runs in a single clone on main. It writes .apex/defaults.json and
-.github/copilot/settings.json for APEX vNext (apex@apex-plugins), optionally creates a minimal runtime-only
+.github/copilot/settings.json for APEX, optionally creates a minimal runtime-only
 .devcontainer/devcontainer.json when -IncludeDevContainer is passed, and imports the archetype's APEX project into
 the repo root by running factory/archetype/Import-Archetype.ps1 at the same -Ref (skip with -SkipArchetype).
 factory/.gitignore keeps factory/.local/ (your subscription IDs) out of git. It also installs the platform pipeline's
@@ -38,7 +38,7 @@ With an existing app/ContosoUniversity in the repo root, overwrite it with the k
 Import factory/ only; don't run the archetype import.
 .PARAMETER IncludeDevContainer
 Write an optional minimal runtime-only .devcontainer/devcontainer.json (Node 26, Python 3.15 with SQLite FTS5,
-Azure CLI, Bicep, Terraform, GitHub Copilot CLI, and postCreateCommand installing apex@apex-plugins).
+Azure CLI, Bicep, Terraform, GitHub Copilot CLI, and postCreateCommand installing all required APEX plugins).
 .EXAMPLE
 ./Import-Kit.ps1
 .EXAMPLE
@@ -65,6 +65,60 @@ $PSNativeCommandUseErrorActionPreference = $false
 
 $KitOwner, $KitRepo = $KitRepository -split '/'
 $ImportItems = @('scripts', 'infra', 'archetype', 'app', 'db', 'templates', '.github/modernization', '.github/skills')
+
+function Merge-CopilotSetting {
+    param([Parameter(Mandatory)][string]$Path)
+
+    $settings = if (Test-Path $Path) {
+        Get-Content -Path $Path -Raw | ConvertFrom-Json -AsHashtable
+    }
+    else {
+        @{}
+    }
+
+    if (-not $settings.ContainsKey('extraKnownMarketplaces')) {
+        $settings.extraKnownMarketplaces = @{}
+    }
+    if ($settings.extraKnownMarketplaces -isnot [System.Collections.IDictionary]) {
+        throw "$Path has an invalid extraKnownMarketplaces value; expected a JSON object."
+    }
+
+    $marketplaces = [ordered]@{
+        'apex-plugins' = 'jonathan-vella/apex-plugins'
+        'awesome-copilot' = 'github/awesome-copilot'
+    }
+    foreach ($name in $marketplaces.Keys) {
+        if (-not $settings.extraKnownMarketplaces.Contains($name)) {
+            $settings.extraKnownMarketplaces[$name] = @{}
+        }
+        $marketplace = $settings.extraKnownMarketplaces[$name]
+        if ($marketplace -isnot [System.Collections.IDictionary]) {
+            throw "$Path has an invalid extraKnownMarketplaces.$name value; expected a JSON object."
+        }
+        $marketplace.source = 'github'
+        $marketplace.repo = $marketplaces[$name]
+    }
+
+    if (-not $settings.ContainsKey('enabledPlugins')) {
+        $settings.enabledPlugins = @{}
+    }
+    if ($settings.enabledPlugins -isnot [System.Collections.IDictionary]) {
+        throw "$Path has an invalid enabledPlugins value; expected a JSON object."
+    }
+    foreach ($plugin in @(
+        'microsoft-docs@awesome-copilot',
+        'azure@awesome-copilot',
+        'apex@apex-plugins',
+        'apex-diagrams@apex-plugins',
+        'apex-rfi-rfp@apex-plugins',
+        'apex-ops@apex-plugins'
+    )) {
+        $settings.enabledPlugins[$plugin] = $true
+    }
+
+    New-Item -ItemType Directory -Path (Split-Path $Path -Parent) -Force | Out-Null
+    Set-Content -Path $Path -Value "$($settings | ConvertTo-Json -Depth 20)`n" -NoNewline
+}
 
 function Add-HookExclusion {
     # If the destination repo already uses lefthook.yml with an iac-security-baseline command (for example after
@@ -178,7 +232,7 @@ try {
             Set-Content -Path $rootGitIgnore -Value "# Partner Modernization Factory (Import-Kit.ps1)`n$($gitIgnoreEntries -join "`n")`n" -NoNewline
         }
 
-        # Write APEX vNext workspace defaults (.apex/defaults.json) if not already present.
+        # Write APEX workspace defaults (.apex/defaults.json) if not already present.
         $apexDefaultsPath = Join-Path $Destination '.apex/defaults.json'
         if (-not (Test-Path $apexDefaultsPath)) {
             New-Item -ItemType Directory -Path (Split-Path $apexDefaultsPath -Parent) -Force | Out-Null
@@ -198,35 +252,19 @@ try {
             Set-Content -Path $apexDefaultsPath -Value "$apexDefaults`n" -NoNewline
         }
 
-        # Register the APEX vNext plugin marketplace and plugin in .github/copilot/settings.json if not already present.
+        # Merge the required marketplaces and plugins without replacing existing repository settings.
         $copilotSettingsPath = Join-Path $Destination '.github/copilot/settings.json'
-        if (-not (Test-Path $copilotSettingsPath)) {
-            New-Item -ItemType Directory -Path (Split-Path $copilotSettingsPath -Parent) -Force | Out-Null
-            $copilotSettings = @'
-{
-  "extraKnownMarketplaces": {
-    "apex-plugins": {
-      "source": "github",
-      "repo": "jonathan-vella/apex-plugins"
-    }
-  },
-  "enabledPlugins": {
-    "apex@apex-plugins": true
-  }
-}
-'@
-            Set-Content -Path $copilotSettingsPath -Value "$copilotSettings`n" -NoNewline
-        }
+        Merge-CopilotSetting -Path $copilotSettingsPath
 
         # Optional minimal runtime-only devcontainer track (Node 26, Python 3.15 with FTS5, az, bicep, terraform,
-        # @github/copilot CLI, and apex@apex-plugins installed in postCreateCommand).
+        # @github/copilot CLI, and required APEX plugins installed in postCreateCommand).
         if ($IncludeDevContainer) {
             $devContainerPath = Join-Path $Destination '.devcontainer/devcontainer.json'
             if (-not (Test-Path $devContainerPath) -or $Force) {
                 New-Item -ItemType Directory -Path (Split-Path $devContainerPath -Parent) -Force | Out-Null
                 $devContainerJson = @'
 {
-  "name": "APEX vNext Runtime",
+  "name": "APEX Runtime",
   "image": "mcr.microsoft.com/devcontainers/base:ubuntu",
   "features": {
     "ghcr.io/devcontainers/features/node:1": {
@@ -241,7 +279,7 @@ try {
     "ghcr.io/devcontainers/features/terraform:1": {},
     "ghcr.io/devcontainers/features/github-cli:1": {}
   },
-  "postCreateCommand": "python3 -c \"import sqlite3; c=sqlite3.connect(':memory:'); c.execute('CREATE VIRTUAL TABLE p USING fts5(x)')\" && npm install -g @github/copilot && copilot plugin marketplace add jonathan-vella/apex-plugins && copilot plugin install apex@apex-plugins"
+  "postCreateCommand": "python3 -c \"import sqlite3; c=sqlite3.connect(':memory:'); c.execute('CREATE VIRTUAL TABLE p USING fts5(x)')\" && npm install -g @github/copilot && copilot plugin install microsoft-docs@awesome-copilot && copilot plugin install azure@awesome-copilot && copilot plugin marketplace add jonathan-vella/apex-plugins && copilot plugin install apex@apex-plugins && copilot plugin install apex-diagrams@apex-plugins && copilot plugin install apex-rfi-rfp@apex-plugins && copilot plugin install apex-ops@apex-plugins"
 }
 '@
                 Set-Content -Path $devContainerPath -Value "$devContainerJson`n" -NoNewline
@@ -374,7 +412,7 @@ try {
 
     Write-Host ''
     Write-Host 'Next, follow Step 1: Repo and preflight in the deployment guide: commit this import to a new branch, merge it into main, then sign in and create settings.'
-    Write-Host 'On your workstation, install the APEX vNext plugin once: copilot plugin marketplace add jonathan-vella/apex-plugins && copilot plugin install apex@apex-plugins'
+    Write-Host 'On your workstation, install all required plugins once: copilot plugin install microsoft-docs@awesome-copilot && copilot plugin install azure@awesome-copilot && copilot plugin marketplace add jonathan-vella/apex-plugins && copilot plugin install apex@apex-plugins && copilot plugin install apex-diagrams@apex-plugins && copilot plugin install apex-rfi-rfp@apex-plugins && copilot plugin install apex-ops@apex-plugins'
 }
 finally {
     Remove-Item -Path $workDir -Recurse -Force -ErrorAction SilentlyContinue

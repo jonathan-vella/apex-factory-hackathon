@@ -161,8 +161,7 @@ IDs. No Deny is unsatisfiable.
 - ✅ `satisfied` — property is wired in the plan with the required value
 - ⚠️ `pending` — property declared but value not yet finalised
 - ❌ `unsatisfiable` — no plan shape satisfies this Deny; **return to
-  04g-Governance** via `▶ Refresh Governance` per
-  [governance-drift-routing.md](../../.github/skills/apex-iac-common/references/governance-drift-routing.md)
+  04g-Governance** via `▶ Refresh Governance` per the core APEX package's governance drift route
 
 **Coverage check**: every Deny policy in
 `04-governance-constraints.json` MUST appear in at least one row. The
@@ -959,7 +958,7 @@ status must reflect observations; writing a summary never implies successful dep
   parameters absent from this list.
 - If a needed input is missing, CodeGen returns to Planner via
   `↩ Return to Step 4` per
-  [governance-drift-routing.md](../../.github/skills/apex-iac-common/references/governance-drift-routing.md).
+  the core APEX package's governance drift route.
 
 ---
 

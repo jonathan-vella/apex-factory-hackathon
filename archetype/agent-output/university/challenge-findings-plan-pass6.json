@@ -28,7 +28,7 @@
       "verification_anchors": [
         "04-implementation-plan.md > Overview > Carried items > ACR ARM audience tokens (line 85)",
         "04-governance-constraints.json > member_policy_index: policy 42781ec6-6127-4c30-bdfa-fb423a0047d3 (line 5295); no matching effect-specific entry in policies[]",
-        ".github/skills/apex-azure-governance-discovery/scripts/discover.py: member_policy_index includes resolved definitions regardless of effect; Audit and Disabled are omitted from policies[]"
+        "core APEX governance discovery: member_policy_index includes resolved definitions regardless of effect; Audit and Disabled are omitted from policies[]"
       ]
     }
   ],

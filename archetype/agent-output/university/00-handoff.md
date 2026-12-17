@@ -49,7 +49,7 @@ Updated: 2026-10-09 | IaC: Bicep | Current owner: 05-IaC Planner | Plan: DRAFT, 
 
 ## Skill Context
 
-- Guidance: [Azure defaults](../../.github/skills/apex-azure-defaults/SKILL.md), [Bicep patterns](../../.github/skills/apex-azure-bicep-patterns/SKILL.md), [CodeGen boundaries](../../.github/skills/apex-iac-common/references/codegen-do-dont.md)
+- Guidance: the installed core APEX package supplies Azure defaults, Bicep patterns and CodeGen boundaries.
 - Security baseline: TLS 1.2, HTTPS-only, managed identity, no keys or secrets; AVM-first
 
 ## Artifacts

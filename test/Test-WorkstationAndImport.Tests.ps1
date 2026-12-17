@@ -120,20 +120,41 @@ function global:Invoke-WebRequest {
         Assert-True (Test-Path (Join-Path $importDest $expectedRel)) "Import-Kit.ps1 missing expected path: $expectedRel"
     }
 
-    Assert-True (-not (Test-Path (Join-Path $importDest '.github/skills/apex-adapt-archetype'))) 'Import-Kit.ps1 must not copy .github/skills/apex-adapt-archetype (provided by apex@apex-plugins).'
+    Assert-True (-not (Test-Path (Join-Path $importDest '.github/skills/apex-adapt-archetype'))) 'Import-Kit.ps1 must not copy .github/skills/apex-adapt-archetype (provided by apex-ops@apex-plugins).'
     Assert-True (-not (Test-Path (Join-Path $importDest '.github/workflows/weekly-upstream-sync.yml'))) 'Import-Kit.ps1 must not create legacy weekly-upstream-sync.yml.'
     Assert-True ($importOut -notmatch 'lefthook|weekly-upstream-sync') "Clean repo import should skip missing lefthook/sync files quietly: $importOut"
 
     $defaultsObj = Get-Content -Raw (Join-Path $importDest '.apex/defaults.json') | ConvertFrom-Json
     Assert-True ($defaultsObj.iac_tool -eq 'bicep' -and $defaultsObj.default_region -eq 'swedencentral') '.apex/defaults.json must set bicep and swedencentral defaults.'
 
-    $copilotSettingsObj = Get-Content -Raw (Join-Path $importDest '.github/copilot/settings.json') | ConvertFrom-Json
-    Assert-True ($copilotSettingsObj.enabledPlugins.'apex@apex-plugins' -eq $true) '.github/copilot/settings.json must enable apex@apex-plugins.'
+    $copilotSettingsPath = Join-Path $importDest '.github/copilot/settings.json'
+    $copilotSettingsObj = Get-Content -Raw $copilotSettingsPath | ConvertFrom-Json
+    Assert-True ($copilotSettingsObj.extraKnownMarketplaces.'apex-plugins'.repo -eq 'jonathan-vella/apex-plugins') '.github/copilot/settings.json must register apex-plugins.'
+    Assert-True ($copilotSettingsObj.extraKnownMarketplaces.'awesome-copilot'.repo -eq 'github/awesome-copilot') '.github/copilot/settings.json must register awesome-copilot.'
+    foreach ($plugin in @(
+        'microsoft-docs@awesome-copilot',
+        'azure@awesome-copilot',
+        'apex@apex-plugins',
+        'apex-diagrams@apex-plugins',
+        'apex-rfi-rfp@apex-plugins',
+        'apex-ops@apex-plugins'
+    )) {
+        Assert-True ($copilotSettingsObj.enabledPlugins.$plugin -eq $true) ".github/copilot/settings.json must enable $plugin."
+    }
 
     $devContainerObj = Get-Content -Raw (Join-Path $importDest '.devcontainer/devcontainer.json') | ConvertFrom-Json
     Assert-True ($devContainerObj.features.'ghcr.io/devcontainers/features/node:1'.version -eq '26') 'devcontainer.json must pin Node 26.'
     Assert-True ($devContainerObj.features.'ghcr.io/devcontainers/features/python:1'.version -eq '3.15') 'devcontainer.json must pin Python 3.15.'
-    Assert-True ($devContainerObj.postCreateCommand -match 'apex@apex-plugins') 'devcontainer.json postCreateCommand must install apex@apex-plugins.'
+    foreach ($plugin in @(
+        'microsoft-docs@awesome-copilot',
+        'azure@awesome-copilot',
+        'apex@apex-plugins',
+        'apex-diagrams@apex-plugins',
+        'apex-rfi-rfp@apex-plugins',
+        'apex-ops@apex-plugins'
+    )) {
+        Assert-True ($devContainerObj.postCreateCommand -match [regex]::Escape("copilot plugin install $plugin")) "devcontainer.json postCreateCommand must install $plugin."
+    }
 
     $instructionsText = Get-Content -Raw (Join-Path $importDest '.github/instructions/contoso-university.instructions.md')
     Assert-True ($instructionsText -match 'applyTo:\s*"app/ContosoUniversity/\*\*"') 'contoso-university.instructions.md must scope applyTo to app/ContosoUniversity/**.'
@@ -149,6 +170,27 @@ function global:Invoke-WebRequest {
     $defaultsPath = Join-Path $importDest '.apex/defaults.json'
     $customDefaults = (Get-Content -Raw $defaultsPath) -replace 'swedencentral', 'westeurope'
     Set-Content -Path $defaultsPath -Value $customDefaults -NoNewline
+    $existingSettings = @'
+{
+  "customSetting": "keep",
+  "extraKnownMarketplaces": {
+    "apex-plugins": {
+      "source": "github",
+      "repo": "legacy/apex-plugins",
+      "ref": "keep-ref"
+    },
+    "custom-marketplace": {
+      "source": "github",
+      "repo": "owner/custom-plugins"
+    }
+  },
+  "enabledPlugins": {
+    "azure@awesome-copilot": false,
+    "custom@custom-marketplace": true
+  }
+}
+'@
+    Set-Content -Path $copilotSettingsPath -Value "$existingSettings`n" -NoNewline
 
     $forceRunner = @"
 `$ErrorActionPreference = 'Stop'
@@ -164,6 +206,23 @@ function global:Invoke-WebRequest {
     Assert-True ((Get-Content -Raw $csprojPath) -match 'student edit') 'Import-Kit.ps1 -Force must preserve student edits in app/ContosoUniversity.'
     Assert-True ((Get-Content -Raw $canvasPath) -match 'Student ranked outcome 1') 'Import-Kit.ps1 -Force must preserve student edits in factory/evidence/.'
     Assert-True ((Get-Content -Raw $defaultsPath) -match 'westeurope') 'Import-Kit.ps1 -Force must preserve existing .apex/defaults.json.'
+    $mergedSettingsObj = Get-Content -Raw $copilotSettingsPath | ConvertFrom-Json
+    Assert-True ($mergedSettingsObj.customSetting -eq 'keep') 'Import-Kit.ps1 must preserve unrelated Copilot settings.'
+    Assert-True ($mergedSettingsObj.extraKnownMarketplaces.'custom-marketplace'.repo -eq 'owner/custom-plugins') 'Import-Kit.ps1 must preserve custom marketplaces.'
+    Assert-True ($mergedSettingsObj.extraKnownMarketplaces.'apex-plugins'.ref -eq 'keep-ref') 'Import-Kit.ps1 must preserve marketplace metadata.'
+    Assert-True ($mergedSettingsObj.enabledPlugins.'custom@custom-marketplace' -eq $true) 'Import-Kit.ps1 must preserve custom plugins.'
+    Assert-True ($mergedSettingsObj.extraKnownMarketplaces.'apex-plugins'.repo -eq 'jonathan-vella/apex-plugins') 'Import-Kit.ps1 must migrate apex-plugins marketplace metadata.'
+    Assert-True ($mergedSettingsObj.extraKnownMarketplaces.'awesome-copilot'.repo -eq 'github/awesome-copilot') 'Import-Kit.ps1 must add awesome-copilot to existing settings.'
+    foreach ($plugin in @(
+        'microsoft-docs@awesome-copilot',
+        'azure@awesome-copilot',
+        'apex@apex-plugins',
+        'apex-diagrams@apex-plugins',
+        'apex-rfi-rfp@apex-plugins',
+        'apex-ops@apex-plugins'
+    )) {
+        Assert-True ($mergedSettingsObj.enabledPlugins.$plugin -eq $true) "Import-Kit.ps1 must enable $plugin in existing settings."
+    }
 
     $replaceAppRunner = @"
 `$ErrorActionPreference = 'Stop'
@@ -177,7 +236,7 @@ function global:Invoke-WebRequest {
     $replaceAppOut = & $pwsh -NoProfile -NonInteractive -EncodedCommand $encodedReplaceApp 2>&1 | Out-String
     Assert-True ($LASTEXITCODE -eq 0) "Import-Kit.ps1 -Force -ReplaceApp failed: $replaceAppOut"
     Assert-True ((Get-Content -Raw $csprojPath) -notmatch 'student edit') 'Import-Kit.ps1 -Force -ReplaceApp must overwrite app/ContosoUniversity.'
-    Write-Output 'PASS: Import-Kit.ps1 populates clean vNext layout, .apex/defaults.json, optional devcontainer, evidence templates, and preserves app work on -Force'
+    Write-Output 'PASS: Import-Kit.ps1 populates clean APEX layout, .apex/defaults.json, optional devcontainer, evidence templates, and preserves app work on -Force'
 
     # =========================================================================
     # Scenario 1b: Import-Kit.ps1 against a legacy template repo (.github/agents + lefthook.yml)
@@ -209,7 +268,7 @@ function global:Invoke-WebRequest {
     $legacyOut = & $pwsh -NoProfile -NonInteractive -EncodedCommand $encodedLegacy 2>&1 | Out-String
     Assert-True ($LASTEXITCODE -eq 0) "Import-Kit.ps1 failed on legacy template repo: $legacyOut"
     Assert-True (Test-Path (Join-Path $legacyDest 'infra/bicep/university/main.bicepparam')) 'Legacy import must populate infra/bicep/university.'
-    Assert-True (-not (Test-Path (Join-Path $legacyDest '.github/skills/apex-adapt-archetype'))) 'Legacy import must not copy .github/skills/apex-adapt-archetype.'
+    Assert-True (-not (Test-Path (Join-Path $legacyDest '.github/skills/apex-adapt-archetype'))) 'Legacy import must not copy .github/skills/apex-adapt-archetype; use apex-ops@apex-plugins.'
     $patchedLefthook = Get-Content -Raw (Join-Path $legacyDest 'lefthook.yml')
     Assert-True ($patchedLefthook -match 'exclude:\s*"\{infra/bicep/university/\*\*,app/\*\*,\.github/upgrades/\*\*\}"') "Legacy lefthook.yml must exclude archetype and app paths: $patchedLefthook"
     Write-Output 'PASS: Import-Kit.ps1 supports legacy template repos and patches lefthook.yml exclusions'

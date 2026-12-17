@@ -1,5 +1,6 @@
 """Monthly cost distribution donut for the university Step 2 cost estimate (source: 02-cost-estimate.json)."""
 
+import os
 import sys
 from pathlib import Path
 
@@ -9,10 +10,21 @@ matplotlib.use("Agg")
 import matplotlib.patches as mpatches  # noqa: E402
 import matplotlib.pyplot as plt  # noqa: E402
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
-SCRIPTS = REPO_ROOT / ".github/skills/apex-python-diagrams/scripts"
-if str(SCRIPTS) not in sys.path:
-    sys.path.insert(0, str(SCRIPTS))
+ROOT = os.environ.get("APEX_DIAGRAMS_ROOT") or os.environ.get("APEX_PLUGIN_ROOT")
+COPILOT_HOME = Path(os.environ.get("COPILOT_HOME", Path.home() / ".copilot"))
+CANDIDATES = [
+    *([Path(ROOT) / "skills/apex-python-diagrams/scripts",
+       Path(ROOT) / "plugins/apex-diagrams/skills/apex-python-diagrams/scripts",
+       Path(ROOT).parent / "apex-diagrams/skills/apex-python-diagrams/scripts"] if ROOT else []),
+    *sorted((COPILOT_HOME / "installed-plugins").glob("*/apex-diagrams/skills/apex-python-diagrams/scripts")),
+    *sorted((Path.home() / ".copilot/installed-plugins").glob("*/apex-diagrams/skills/apex-python-diagrams/scripts")),
+    Path("plugins/apex-diagrams/skills/apex-python-diagrams/scripts"),
+]
+try:
+    SCRIPTS = next(path for path in CANDIDATES if path.is_dir())
+except StopIteration as exc:
+    raise RuntimeError("Install apex-diagrams@apex-plugins or set APEX_DIAGRAMS_ROOT.") from exc
+sys.path.insert(0, str(SCRIPTS.resolve()))
 from diagram_io import save_figure  # noqa: E402
 
 CATEGORIES = {

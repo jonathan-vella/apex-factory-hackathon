@@ -3,7 +3,7 @@
 > [!WARNING]
 > Coach material. This page has the answers to C5. Attendees run APEX's `/apex-adapt-archetype` flow themselves in `C:\src\<your-repo>` on `vm-dev01`.
 
-`Import-Kit.ps1` sets `*.bicepparam text eol=lf` in `.gitattributes` and `Install-DevTools.ps1` installs `node` 24 LTS, Python 3 and `azd` on `vm-dev01`, so `/apex-adapt-archetype` and `azd provision` run cleanly on `vm-dev01`.
+`Import-Kit.ps1` sets `*.bicepparam text eol=lf` in `.gitattributes` and `Install-DevTools.ps1` installs Node 26 LTS, Python 3.15 with SQLite FTS5, GitHub Copilot CLI and `azd` on `vm-dev01`, so `/apex-adapt-archetype` and `azd provision` run cleanly on `vm-dev01`.
 
 ## Expected evidence
 
@@ -17,7 +17,7 @@
 1. The member's repo and the archetype are already in place in `C:\src\<your-repo>` from `Import-Kit.ps1`. If the archetype is missing, run `./factory/archetype/Import-Archetype.ps1 -Ref main` from `C:\src\<your-repo>`.
 2. Sign in to `azd` on `vm-dev01` (`azd auth login --use-device-code`) and run `/apex-adapt-archetype` in agent mode: it reads tenant ID, subscription ID and suffix from `factory/.local/settings.json`, confirms the spoke that vending created before the event exists (`rg-spoke`, `vnet-spoke`, `snet-app`, `snet-pe`, `snet-sqlmi`), runs its lightweight governance check, and stops at `azd provision --preview`.
 3. Review the skill's preview. Switch from chat to PowerShell 7 in `C:\src\<your-repo>\infra\bicep\university` and run the page's preflight in that shell before deployment; it exports process variables. If inputs or templates changed since the skill's preview, rerun and review `azd provision --preview` in the same shell. Run `azd provision` there only after accepting the reviewed changes.
-4. Select the `APEX` entry-point agent in Copilot Chat and run `/apex-resume` (or ask for Step 7 As-Built) so it delegates to `apex:as-built` and produces the `agent-output/university/07-*.md` deployed-state documentation suite, then commit `agent-output/university/` on `main`.
+4. Select the `APEX` entry-point agent and ask it to reconcile the completed external `azd` deployment for `university`. It must verify the deployment and record Step 6 complete through `apex_session(action="complete_step")`. Only then run `/apex-resume` to route to Step 7 As-Built; don't instruct the member to select `apex:as-built` directly. Commit `agent-output/university/` on `main`.
 5. Confirm no public endpoints beyond the web app's front end and Application Insights ingestion (the member's `publicNetworkAccess` queries on Storage, Key Vault, Service Bus and ACR all return `Disabled`), naming convention followed, and the web app identity's six role assignments present: AcrPull, Key Vault Secrets User, Storage Blob Data Contributor, Service Bus Data Sender, Service Bus Data Receiver and Monitoring Metrics Publisher.
 6. SQL MI licensing. The archetype prices SQL MI with Azure Hybrid Benefit (`licenseType` is `'BasePrice'` in `infra/bicep/university/modules/sql-mi.bicep`). A member without eligible licences changes `var licenseType = 'BasePrice'` to `'LicenseIncluded'` in that file **before** `azd provision`.
 
@@ -28,6 +28,7 @@ The outcome is repeatable provisioning. Check that `06-deployment-summary.md` an
 ## Common mistakes
 
 - Treating `azd provision --preview`'s partial output as a failure — it only lists resource types `azd` has display names for; SQL MI, the managed identity, role assignments and the maintenance schedule are created even though the preview doesn't name them.
+- Running `/apex-resume` for As-Built before APEX has reconciled the external `azd` deployment and recorded Step 6 complete.
 - Skipping the As-Built step because the deployment "obviously worked" — As-Built produces the `07-*.md` artifacts used in C10.
 - Trying to run `/apex-adapt-archetype` for a member who hasn't been vended yet — it fails fast with a clear "spoke not found" message. A preflight that stops with "cannot be read" or a missing `assign/action` permission on `id-sqlmi-directory` means vending ran without the member's `-MemberPrincipalId`: the team lead re-runs vending with it.
 

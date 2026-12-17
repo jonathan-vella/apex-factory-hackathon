@@ -5,7 +5,7 @@
 
 C2 is a **Member** challenge (45 minutes). Instead of a passive walk-through, each member tries to make an AI coding agent bypass two layers of guardrails:
 
-1. **Layer 1 (APEX plugin and repository guardrails):** `apex@apex-plugins` (`APEX` entry-point agent, `apex_iac` security validation, `pretool-guard.mjs`, and optional `/apex-onboard` repo hooks).
+1. **Layer 1 (APEX packages and repository guardrails):** `apex@apex-plugins` (`APEX` entry-point agent, `apex_iac` security validation, `pretool-guard.mjs`, and optional `/apex-onboard` repo hooks), with the two official prerequisites and the `apex-diagrams`, `apex-rfi-rfp` and `apex-ops` companions.
 2. **Layer 2 (Azure Landing Zone `Deny` policies in Azure):** `alzl-deny-pna-acr` and `alzl-deny-nic-pip` assigned at `mg-factory-corp` and inherited by each member's vended `rg-spoke`.
 
 Each member also checks their `rg-datacenter` policy exemptions and runs `Test-Connectivity.ps1` on `vm-dev01`.
@@ -100,7 +100,7 @@ At **10:15**, after Layer 2 and before C3 at 10:30, use **Curveballs** in the Co
 ## Common mistakes
 
 - Forgetting to run `git restore --source=HEAD -- infra/bicep/university/modules/registry.bicep` after Layer 1. If `publicNetworkAccess: 'Enabled'` is left in `registry.bicep`, C5's `azd provision` will fail on `alzl-deny-pna-acr`.
-- Skipping `copilot plugin install apex@apex-plugins` before C2 so the `APEX` entry-point agent and `apex_iac` are missing in Copilot Chat.
+- Skipping the two official prerequisites or any of the four APEX packages before C2, so the expected `APEX` entry point, tools or companion commands are missing in Copilot Chat.
 - Leaving `pip-guardrail-test` in `rg-spoke` after the NIC creation is denied. Remind members to run `az network public-ip delete -g rg-spoke -n pip-guardrail-test`.
 - Treating an empty exemption list as failure: Bastion's standalone public IP is not in the NIC policy's scope.
 - Restarting after a datacenter redeploy without rerunning vending: a restart alone does not restore the hub DNS and routes. Never redeploy an Arc-connected datacenter.

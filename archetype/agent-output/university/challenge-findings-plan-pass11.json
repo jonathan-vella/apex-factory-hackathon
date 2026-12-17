@@ -145,7 +145,7 @@
     "checklists_sha": "edf3077a1c99d3025891542c6158c5ff529bd7f7e35a9cff61968d84a5bc14e1",
     "protocol_sha": "3c635dcb9e228c14ec8cc65d716506829d20f15f17ce64f1396b8b4544ce6f1f",
     "reviewer": "challenger-review-subagent",
-    "reviewer_contract": ".github/skills/apex-azure-defaults/references/one-shot-review.md",
+    "reviewer_contract": "core APEX review contract from the installed plugin",
     "reviewer_contract_sha": "a1e63584a00fdb1ca13d1529b436e2b2a25f5e8503e34b96bea4b6562f6181ee",
     "reviewer_definition": ".github/agents/_subagents/challenger-review-subagent.agent.md",
     "reviewer_definition_sha": "28735de5f6c5abb397b095fe341a4cd71bbd36207309eb24851abe454b45dac7",
