@@ -47,7 +47,7 @@ To redo only the archetype import, run `./factory/archetype/Import-Archetype.ps1
 
 Run the `/apex-adapt-archetype` skill in VS Code's built-in agent mode on `vm-dev01`: open Copilot Chat, choose **Agent** in the mode picker (not the `APEX` entry-point agent, because this flow does not need the full 7-step orchestrator) and type `/apex-adapt-archetype`. This command requires `apex-ops@apex-plugins`. It reads your tenant ID, subscription ID and suffix from `factory/.local/settings.json` and asks you to confirm them. The suffix is the random six-character string of lowercase letters and digits that `Initialize-Settings.ps1` gave you; don't change it, because every later `<suffix>` command and resource name uses it. The skill then checks a spoke is already vended for you (if it isn't, your team lead runs the `vending` stage for you; members can't), runs a lightweight check of your tenant's Deny policies against the archetype's packaged governance constraints, creates an `azd` environment, and stops at `azd provision --preview`.
 
-## Understand the pretool and azd fence
+## Understand the `pretool` and azd fence
 
 In an active APEX workspace, `pretool-guard.mjs` gives the APEX workflow precedence over generic upstream `azure-prepare`, `azure-validate`, `azure-deploy`, `azure-enterprise-infra-planner`, `azure-app-onboard` and `discover-azure-skills` calls. It blocks writes to repo-root `azure.yaml`, `.azure/` and `.copilot-azure/`; the archetype's manifest must stay co-located at `infra/{bicep|terraform}/{project}/azure.yaml` with `infra.path: .`.
 
