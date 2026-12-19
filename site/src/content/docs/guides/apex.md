@@ -29,6 +29,10 @@ copilot plugin install apex-rfi-rfp@apex-plugins
 copilot plugin install apex-ops@apex-plugins
 ```
 
+## Update APEX and its prerequisites
+
+Run `copilot plugin update --all` to update every installed Copilot CLI plugin, including all four APEX packages and the mandatory `microsoft-docs@awesome-copilot` and `azure@awesome-copilot` prerequisites together. Then run `copilot plugin list` to verify the installed versions. There is no one-command APEX-only update filter; the all-command updates every installed plugin.
+
 `apex` owns the entry-point agent, workflow, offline `apex-mcp` server and `pretool-guard.mjs`. `apex-diagrams` owns the 4K Azure diagram renderer and falls back to Mermaid when its Python renderer is unavailable. `apex-rfi-rfp` owns pursuit work, and `apex-ops` owns `/apex-github-operations` and `/apex-adapt-archetype`. Skills come from installed plugins; the kit does not copy upstream APEX skill folders into `.github/skills/`.
 
 Open Copilot Chat, select the **`APEX`** entry-point agent, and run `/apex-health`. Use `/apex-onboard` to add or update repository guardrails and `.apex/defaults.json`, or `/apex-start` when starting a new Azure workload from scratch. For full APEX documentation, see [apexops.pro](https://apexops.pro/).

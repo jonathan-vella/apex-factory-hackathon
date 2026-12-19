@@ -217,10 +217,14 @@ const step7Code = `code C:\\src\\<your-repo>`;
         <code>copilot plugin install apex@apex-plugins</code>,{" "}
         <code>copilot plugin install apex-diagrams@apex-plugins</code>,{" "}
         <code>copilot plugin install apex-rfi-rfp@apex-plugins</code>, and{" "}
-        <code>copilot plugin install apex-ops@apex-plugins</code>. Then in VS Code, trust the
-        workspace authors when prompted, sign in to GitHub Copilot (<strong>Accounts</strong> icon
-        &gt; <strong>Sign in with GitHub to use GitHub Copilot</strong>), and configure the Upgrade
-        agent for local execution next to the app: in <strong>Extensions</strong>, enable{" "}
+        <code>copilot plugin install apex-ops@apex-plugins</code>. To update later, run{" "}
+        <code>copilot plugin update --all</code>, then <code>copilot plugin list</code> to verify
+        versions. The all-command updates every installed plugin, including APEX and both mandatory{" "}
+        <code>awesome-copilot</code> prerequisites together; it is not an APEX-only update. Then in
+        VS Code, trust the workspace authors when prompted, sign in to GitHub Copilot (
+        <strong>Accounts</strong> icon &gt;{" "}
+        <strong>Sign in with GitHub to use GitHub Copilot</strong>), and configure the Upgrade agent
+        for local execution next to the app: in <strong>Extensions</strong>, enable{" "}
         <strong>GitHub Copilot upgrade</strong> and disable{" "}
         <strong>GitHub Copilot modernization</strong> (for Workspace) if installed. In Copilot Chat,
         set <strong>Session Target</strong> to <strong>Local</strong>, press <code>F1</code> &gt;{" "}
