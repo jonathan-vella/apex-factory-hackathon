@@ -21,6 +21,10 @@ Contoso University is a fictional public university. Its student enrollment app 
 - **The challenges are C1 to C10.** Each page has five parts: Background, Challenge, Requirements, Success criteria and References. The scoring is 170 base points (45 team and 125 member) over 750 minutes, with a maximum score of 200 including bonuses.
 - **Students modernize the app themselves** with GitHub Copilot. The kit never changes Contoso University's code.
 
+## Update the Copilot CLI plugins
+
+Run `copilot plugin update --all` to update every installed Copilot CLI plugin, including all four APEX packages and the mandatory `microsoft-docs@awesome-copilot` and `azure@awesome-copilot` prerequisites together. Run `copilot plugin list` afterward to verify the installed versions. The all-command is not an APEX-only update.
+
 ## What is in the repo
 
 | Folder | What it holds |

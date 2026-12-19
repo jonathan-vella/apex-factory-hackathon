@@ -55,7 +55,7 @@ continue from there.
 
 ### With APEX + azd (primary)
 
-1. Create a clean private repo as described on the site's [Set up your repo](https://factory.apexops.pro/deploy/set-up-your-repo/) page, then install `microsoft-docs@awesome-copilot`, `azure@awesome-copilot`, and all four `apex-plugins` packages. There's no pinned kit tag or release: the kit always imports from `main`.
+1. Create a clean private repo as described on the site's [Set up your repo](https://factory.apexops.pro/deploy/set-up-your-repo/) page, then install `microsoft-docs@awesome-copilot`, `azure@awesome-copilot`, and all four `apex-plugins` packages. To update later, run `copilot plugin update --all`, which updates every installed plugin, including the APEX packages and both mandatory `awesome-copilot` prerequisites together. Verify versions with `copilot plugin list`; this is not an APEX-only update. There's no pinned kit tag or release: the kit always imports from `main`.
 2. Import this folder into that repo. Members normally don't run this by hand:
    `scripts/Import-Kit.ps1` (see the site's [Set up your repo](https://factory.apexops.pro/deploy/set-up-your-repo/) page) imports the kit into `factory/`, writes `.apex/defaults.json` and `.github/copilot/settings.json`, and
    then runs this script for them. To redo only the archetype import, run this from your repo root
