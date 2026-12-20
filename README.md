@@ -6,7 +6,7 @@ A two-day, challenge-based hackathon kit for Microsoft partners. Partner teams a
 
 **Start here:** [factory.apexops.pro](https://factory.apexops.pro/), the student site. It has the requirements, the deployment guide, ten challenges and the reference pages.
 
-[![From a simulated datacenter to a modernized application: the team tenant, the shared services subscription, each member's datacenter and spoke, the CoE archetype, and the stages that build them](site/public/diagrams/diagram-02-end-to-end-overview.svg)](site/public/diagrams/diagram-02-end-to-end-overview.svg)
+[![From a simulated datacenter to a modernized application: the team tenant, the shared services subscription, each member's datacenter and spoke, the CoE archetype, and the stages that build them](site/public/diagrams/diagram-02-end-to-end-overview.svg?v=aac)](site/public/diagrams/diagram-02-end-to-end-overview.svg)
 
 *What the kit builds, from the simulated datacenter to the modernized app. Select the image to open it full size.*
 
