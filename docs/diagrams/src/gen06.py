@@ -1,40 +1,113 @@
-from dlib import *
-reset()
-def vm(x,y,w,n): return card(x,y,w,80,"vm",[(n,1),("snet-servers",0)],"#FFFFFF",TL,40,ls=22,sz=(17,14))
-# LEFT
-add(box(30,95,910,700,"#F2FAF8",TL,sw=2.5)+t(50,130,"Administrative access: Azure Bastion Standard",24,"700",TL))
-add(box(250,150,470,60,"#FFFFFF",SL,sw=1.8)+t(485,175,"Member laptop",19,"700",anchor="middle")+t(485,198,"Azure portal or native RDP client",16,fill=GR,anchor="middle"))
-add(card(360,255,250,52,"pip",[("pip-bas-datacenter",1)],"#FFFFFF",SL,32,sz=(15,14)))
-add(arr("M485 210V255","net")+chip(485,232,150,"Public HTTPS",BL,size=14,h=24))
-add(arr("M485 307V395","net"))
-add(box(55,335,860,440,"#FFFFFF",TL,sw=1.8)+ic("vnet",65,340,28)+t(101,361,"vnet-datacenter  10.10.n.0/24",18,"700",TL,mw=400))
-add(box(80,380,810,120,TLF,TL,sw=1.5)+t(94,404,"AzureBastionSubnet  10.10.n.192/26",16,"700",mw=380))
-add(card(290,418,390,66,"bas",[("bas-datacenter",1),("Azure Bastion Standard, in the datacenter VNet",0)],"#FFFFFF",TL,40,ls=22,sz=(18,13.5)))
-add(box(80,560,810,195,TLF,TL,sw=1.5)+t(94,584,"snet-servers  10.10.n.0/25",16,"700",mw=380))
-add(vm(110,640,340,"vm-app01")); add(vm(520,640,340,"vm-dev01"))
-add(arr("M330 484V640","net")+arr("M620 484V640","net")+chip(475,560,250,"TCP 3389 to private VM address",BL,size=13.5))
-add(box(80,505,330,0.1,"#FFFFFF","#FFFFFF","",0.1))
-add(chip(740,361,230,"No direct public RDP to a VM",AM,AMF,13.5))
-# RIGHT
-add(box(980,95,910,700,"#F2FAF8",TL,sw=2.5)+t(1000,130,"VM internet egress: NAT Gateway",24,"700",TL))
-add(box(1005,150,860,360,"#FFFFFF",TL,sw=1.8)+ic("vnet",1015,155,28)+t(1051,176,"vnet-datacenter  10.10.n.0/24",18,"700",TL,mw=400))
-add(box(1030,195,810,130,TLF,TL,sw=1.5)+t(1044,219,"snet-servers  10.10.n.0/25",16,"700",mw=380))
-add(vm(1060,235,340,"vm-app01")); add(vm(1470,235,340,"vm-dev01"))
-add(card(1190,405,500,70,"nat",[("nat-datacenter",1),("NAT Gateway, associated with snet-servers",0)],"#FFFFFF",TL,40,ls=22,sz=(18,14)))
-add(arr("M1230 315V405","net")+arr("M1650 315V405","net"))
-add(f'<path d="M1440 325V405" stroke="{TL}" stroke-width="3"/>'+chip(1440,365,150,"Subnet association",TL,size=13,h=24))
-add(card(1330,545,240,52,"pip",[("pip-nat-datacenter",1)],"#FFFFFF",SL,32,sz=(15,14)))
-add(arr("M1440 475V545","net"))
-add(box(1260,650,360,60,"#FFFFFF",SL,sw=1.8)+t(1440,676,"Public internet services",19,"700",anchor="middle")+t(1440,698,"Outbound only",14,fill=GR,anchor="middle"))
-add(arr("M1410 597V650","net")+chip(1300,624,110,"Source NAT",BL,size=13,h=24))
-add(arr("M1500 650V597","off")+t(1515,628,"Replies to initiated",13,fill=GR)+t(1515,644,"connections",13,fill=GR))
-add(chip(1130,590,250,"Not an inbound access service",AM,AMF,13.5))
-add(chip2(1130,645,240,"Default outbound access disabled","on the server subnet",AM,AMF,13))
-# bottom strip
-cards=[("bas","Azure Bastion","Remote administration",TL,TLF),("nat","NAT Gateway","Outbound source NAT",TL,TLF),("fw","Azure Firewall","Datacenter-to-spoke and controlled app egress: separate path",BL,BLF)]
-for i,(k,a,b,c,f) in enumerate(cards):
-    x=30+i*625
-    add(card(x,820,605,90,k,[(a,1),(b,0)],f,c,46,sz=(20,16)))
-add(box(30,930,1860,60,AMF,AMB,sw=2)+t(960,968,"Datacenter-to-spoke: 10.20.n.0/24 uses rt-servers \u2192 hub firewall, not NAT Gateway",21,"700",anchor="middle",mw=1800))
-finish("diagram-06-bastion-vs-nat","Bastion brings you in; NAT Gateway takes VM traffic out")
+"""Bastion versus NAT."""
 
+import os, sys
+from pathlib import Path
+
+root = os.environ.get("APEX_DIAGRAMS_ROOT") or os.environ.get("APEX_PLUGIN_ROOT") or os.environ.get("PLUGIN_ROOT")
+copilot_home = Path(os.environ.get("COPILOT_HOME", Path.home()/".copilot"))
+repo = Path(__file__).resolve().parents[3]
+candidates = [
+    *([Path(root)/"skills/apex-python-diagrams/scripts", Path(root)/"plugins/apex-diagrams/skills/apex-python-diagrams/scripts", Path(root).parent/"apex-diagrams/skills/apex-python-diagrams/scripts"] if root else []),
+    *sorted((copilot_home/"installed-plugins").glob("*/apex-diagrams/skills/apex-python-diagrams/scripts")),
+    *sorted((Path.home()/".copilot/installed-plugins").glob("*/apex-diagrams/skills/apex-python-diagrams/scripts")),
+    repo/"plugins/apex-diagrams/skills/apex-python-diagrams/scripts",
+    repo/".github/skills/apex-python-diagrams/scripts",
+]
+scripts = next((p for p in candidates if (p/"dlib.py").is_file()), None)
+if scripts is None: raise SystemExit("APEX diagrams skill not found")
+sys.path.insert(0, str(scripts))
+from dlib import *  # noqa: E402,F403
+
+
+def main():
+    reset()
+    add(zone(30, 85, 910, 790, "Inbound administration", kind="group",
+             zone_id="lane-inbound",
+             subtitle="Bastion Standard · public endpoint, private RDP"))
+    add(zone(55, 145, 580, 680, "vnet-datacenter", kind="vnet",
+             zone_id="vnet-admin", parent_id="lane-inbound",
+             subtitle="10.10.n.0/24"))
+    add(zone(80, 205, 550, 170, "AzureBastionSubnet", kind="subnet",
+             zone_id="sub-bastion", parent_id="vnet-admin",
+             subtitle="10.10.n.192/26"))
+    add(tile(260, 310, "pip", "pip-bas-datacenter",
+             node_id="pip-bastion", parent_id="sub-bastion",
+             sublabel="Standard · Bastion endpoint", max_w=250))
+    add(tile(520, 310, "bas", "bas-datacenter",
+             node_id="bastion", parent_id="sub-bastion",
+             sublabel="Bastion Standard"))
+    add(zone(650, 205, 240, 170, "Member workstation", kind="group",
+             zone_id="laptop", parent_id="lane-inbound",
+             subtitle="Portal or native RDP"))
+
+    add(zone(80, 420, 550, 340, "snet-servers", kind="subnet",
+             zone_id="snet-admin", parent_id="vnet-admin",
+             subtitle="10.10.n.0/25 · NSG allows RDP from Bastion"))
+    add(tile(330, 590, "vm", "vm-app01",
+             node_id="vm-app", parent_id="snet-admin", sublabel="10.10.n.4"))
+    add(tile(560, 590, "vm", "vm-dev01",
+             node_id="vm-dev", parent_id="snet-admin", sublabel="10.10.n.5"))
+
+    add(zone(980, 85, 910, 790, "Outbound egress", kind="group",
+             zone_id="lane-egress",
+             subtitle="NAT Gateway · source NAT, no inbound service"))
+    add(zone(1005, 145, 860, 680, "vnet-datacenter", kind="vnet",
+             zone_id="vnet-egress", parent_id="lane-egress",
+             subtitle="10.10.n.0/24"))
+    add(zone(1030, 205, 810, 170, "snet-servers", kind="subnet",
+             zone_id="sub-egress", parent_id="vnet-egress",
+             subtitle="10.10.n.0/25 · default outbound access disabled"))
+    add(tile(1280, 310, "vm", "vm-app01",
+             node_id="vm-app-egress", parent_id="sub-egress"))
+    add(tile(1580, 310, "vm", "vm-dev01",
+             node_id="vm-dev-egress", parent_id="sub-egress"))
+
+    add(zone(1030, 420, 810, 340, "Internet egress path", kind="subnet",
+             zone_id="nat-path", parent_id="vnet-egress"))
+    add(tile(1280, 590, "nat", "nat-datacenter",
+             node_id="nat", parent_id="nat-path",
+             sublabel="Associated with snet-servers", max_w=260))
+    add(tile(1580, 590, "pip", "pip-nat-datacenter",
+             node_id="pip-nat", parent_id="nat-path",
+             sublabel="Standard static public IP", max_w=240))
+
+    add(flow([(650, 310), (548, 310)], step=1, style="private",
+             source_id="laptop", target_id="bastion",
+             label="HTTPS / Bastion"))
+    add(flow([(520, 374), (520, 400), (85, 400), (85, 590), (302, 590)], step=2, style="private",
+             source_id="bastion", target_id="vm-app",
+             label="TCP 3389"))
+    add(flow([(520, 374), (520, 390), (640, 390), (640, 590), (588, 590)], step=3, style="private",
+             source_id="bastion", target_id="vm-dev",
+             label="TCP 3389"))
+    add(flow([(1308, 310), (1390, 310), (1390, 590), (1308, 590)], step=4, style="sync",
+             source_id="vm-app-egress", target_id="nat",
+             label="Outbound"))
+    add(flow([(1552, 310), (1480, 310), (1480, 410), (1280, 410), (1280, 562)], step=5, style="sync",
+             source_id="vm-dev-egress", target_id="nat",
+             label="Outbound"))
+    add(flow([(1308, 590), (1552, 590)], step=6, style="sync",
+             source_id="nat", target_id="pip-nat",
+             label="Source NAT"))
+
+    add(dataflow_key(30, 900, 1860, [
+        (1, "Bastion Standard provides inbound administration only."),
+        (2, "Bastion reaches vm-app01 on private TCP 3389."),
+        (3, "Bastion reaches vm-dev01 on private TCP 3389."),
+        (4, "vm-app01 sends internet traffic through NAT Gateway."),
+        (5, "vm-dev01 sends internet traffic through NAT Gateway."),
+        (6, "NAT uses its static public IP; no VM public IP is used."),
+        ("A", "Datacenter-to-spoke transit uses rt-servers → afw-hub, not NAT."),
+    ], title="Separate ingress and egress", cols=3))
+
+    out = Path(os.environ.get("DIAGRAM_OUT", ""))
+    kwargs = {"out_dir": out} if str(out) else {}
+    finish("diagram-06-bastion-vs-nat",
+           "Bastion brings you in; NAT Gateway takes VM traffic out",
+           footer="Partner Modernization Factory | Separate public capabilities",
+           description="Distinct inbound Bastion and outbound NAT paths.",
+           style="aac", **kwargs)
+
+
+if __name__ == "__main__":
+    main()

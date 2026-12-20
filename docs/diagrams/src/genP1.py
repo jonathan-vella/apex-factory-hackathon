@@ -1,53 +1,91 @@
-from dlib import *
+"""Pipeline stage ownership and human-only gates."""
+
+import os
+import sys
+from pathlib import Path
+
+root = os.environ.get("APEX_DIAGRAMS_ROOT") or os.environ.get("APEX_PLUGIN_ROOT") or os.environ.get("PLUGIN_ROOT")
+copilot_home = Path(os.environ.get("COPILOT_HOME", Path.home() / ".copilot"))
+repo = Path(__file__).resolve().parents[3]
+candidates = [
+    *([Path(root) / "skills/apex-python-diagrams/scripts",
+       Path(root) / "plugins/apex-diagrams/skills/apex-python-diagrams/scripts",
+       Path(root).parent / "apex-diagrams/skills/apex-python-diagrams/scripts"] if root else []),
+    *sorted((copilot_home / "installed-plugins").glob("*/apex-diagrams/skills/apex-python-diagrams/scripts")),
+    *sorted((Path.home() / ".copilot/installed-plugins").glob("*/apex-diagrams/skills/apex-python-diagrams/scripts")),
+    repo / "plugins/apex-diagrams/skills/apex-python-diagrams/scripts",
+    repo / ".github/skills/apex-python-diagrams/scripts",
+]
+scripts = next((p for p in candidates if (p / "dlib.py").is_file()), None)
+if scripts is None:
+    raise SystemExit("APEX diagrams skill not found")
+sys.path.insert(0, str(scripts))
+
+from dlib import add, dataflow_key, finish, flow, reset, tile, zone
+
 reset()
-COLX=[330+312*i for i in range(5)]
-CW=300
-heads=[("T-14","Roster and preflight"),("T-7","Foundation"),("T-3","Datacenters"),("T-1","Vending"),("T+2","Teardown")]
-for i,(a,b) in enumerate(heads):
-    x=COLX[i]
-    add(box(x,92,CW,52,GRF,SL,sw=1.5,rx=8)+t(x+16,126,a,26,"700",NAVY)+t(x+86,126,b,18,"400",GR,mw=CW-100))
-LANES=[("TEAM LEAD",BL,BLF,160,230,"tower"),("EACH MEMBER",TL,TLF,400,230,"user"),("A PERSON DOES THIS",AM,AMF,640,230,"user")]
-for name,col,fill,y,h,_ in LANES:
-    add(box(30,y,1860,h,fill,col,sw=1.8,rx=10)+t(50,y+34,name,16,"700",col))
-add(t(50,236,"A colleague your team",15,fill=GR)+t(50,258,"nominates.",15,fill=GR))
-add(t(50,476,"Everyone, the team lead",15,fill=GR)+t(50,498,"included.",15,fill=GR))
-def stage(col,y,stage,l1,l2,l3=""):
-    x=COLX[col]+8; w=CW-16; h=150
-    r=box(x,y,w,h,"#FFFFFF",BL,sw=2.5,rx=10)+gh(x+12,y+12,36)
-    r+=box(x+58,y+14,w-72,32,BL,BL,sw=1,rx=16)+t(x+58+(w-72)/2,y+36,stage,18,"700","#FFFFFF","middle",mw=w-90)
-    r+=t(x+14,y+78,l1,16,"700",NAVY,mw=w-24)+t(x+14,y+102,l2,15,"400",GR,mw=w-24)
-    if l3: r+=t(x+14,y+124,l3,15,"400",GR,mw=w-24)
-    return r
-def person(col,y,title,l1,l2="",l3=""):
-    x=COLX[col]+8; w=CW-16; h=150
-    r=box(x,y,w,h,"#FFFFFF",AMB,sw=2.5,rx=10)+ic("user",x+12,y+12,34)
-    r+=t(x+58,y+36,title,17,"700",NAVY,mw=w-70)
-    r+=t(x+14,y+82,l1,15,"400",GR,mw=w-24)
-    if l2: r+=t(x+14,y+106,l2,15,"400",GR,mw=w-24)
-    if l3: r+=t(x+14,y+130,l3,15,"400",GR,mw=w-24)
-    return r
-# team lead lane
-add(stage(1,205,"whatif, foundation","Builds the shared hub","Management groups, firewall,","policies. About 15 to 25 minutes."))
-add(stage(3,205,"vending","Connects every member","Restarts VMs, runs checks.","About 1 hour for 3 members."))
-add(stage(4,205,"teardown","Removes every member,","then the foundation.",""))
-# member lane
-add(stage(0,445,"whatif","Preflight","Checks your subscription and","registers what it needs."))
-add(stage(2,445,"member","Deploys your datacenter,","tests it, connects it to Arc.","About 45 minutes."))
-add(stage(4,445,"teardown","Removes your datacenter","and your spoke.",""))
-# person lane
-add(person(0,685,"Share your values","Send the team lead your","subscription ID, index,","object ID and email."))
-add(person(1,685,"Graph grant","A Privileged Role Administrator","approves it once per team."))
-add(person(2,685,"Finish and check","Arc assessment, vm-dev01","setup, then a coach's","readiness check."))
-add(person(4,685,"Remove the identity","An admin runs","Remove-PlatformPipeline.ps1."))
-# arrows: readiness check -> vending
-x3=COLX[2]+CW-8; xv=COLX[3]+CW/2
-add(arr(f"M{x3} 760H{xv}V355","net"))
-add(chip2(xv,545,200,"Coach approves,","then vending",BL,BLF,14))
-# bottom strip
-add(box(30,892,1860,138,"#FFFFFF",NAVY,sw=2,rx=10))
-cells=[("gh","One workflow","platform.yml runs in your own repo.","Pick a stage; walk away."),("mi","No passwords or keys","A short-lived sign-in token, scoped to","one repo and one environment."),("user","A guard checks first","Only the subscriptions on your team's","list can be touched.")]
-for i,(k,a,b,c) in enumerate(cells):
-    x=60+i*610
-    add(ic(k,x,918,44) if k!="gh" else gh(x,918,44))
-    add(t(x+60,946,a,20,"700",mw=520)+t(x+60,976,b,16,fill=GR,mw=520)+t(x+60,1000,c,16,fill=GR,mw=520))
-finish("diagram-13-pipeline-who-runs-what","GitHub Actions deploys it; people do the few steps it can't")
+times = [("T-14", "Step 1"), ("T-7", "Step 2"), ("T-3", "Step 3"), ("T-1", "Step 4"), ("T+2", "Cleanup")]
+xs = [200, 550, 900, 1250, 1600]
+for i, (time, step) in enumerate(times):
+    add(zone(xs[i]-150, 72, 300, 52, f"{time}  {step}", kind="group", zone_id=f"time-{i}",
+             subtitle=None))
+
+add(zone(30, 150, 1860, 180, "Team lead and authorized people", kind="group", zone_id="lead-lane"))
+add(tile(550, 235, "gh", "foundation", node_id="foundation", parent_id="lead-lane",
+         sublabel="T-7: ALZ-lite and shared services", max_w=260))
+add(tile(900, 235, "user", "Graph grant", node_id="graph-grant", parent_id="lead-lane",
+         sublabel="PRA grants SQL MI directory read", max_w=250))
+add(tile(1250, 235, "gh", "vending", node_id="vending", parent_id="lead-lane",
+         sublabel="T-1: readiness, vending and probes", max_w=280))
+
+add(zone(30, 350, 1860, 180, "Each member in Path A; team lead executes across cohort in Path B", kind="group", zone_id="member-lane"))
+add(tile(200, 435, "gh", "whatif / preflight", node_id="preflight", parent_id="member-lane",
+         sublabel="T-14: repo and settings", max_w=240))
+add(tile(900, 435, "gh", "member", node_id="member-stage", parent_id="member-lane",
+         sublabel="T-3: deploy, test, then Arc", max_w=290))
+add(tile(1600, 435, "gh", "teardown", node_id="member-teardown", parent_id="member-lane",
+         sublabel="T+2: member scope first", max_w=220))
+
+add(zone(30, 550, 1860, 180, "Human-only setup and verification", kind="group", zone_id="human-lane"))
+add(tile(200, 635, "user", "Roster private", node_id="roster", parent_id="human-lane",
+         sublabel="Path A: member; Path B: lead", max_w=250))
+add(tile(550, 635, "user", "Reader roster sync", node_id="reader-sync", parent_id="human-lane",
+         sublabel="Group owner before vending", max_w=220))
+add(tile(1250, 635, "user", "Remove pipeline identity", node_id="remove-pipeline", parent_id="human-lane",
+         sublabel="Named admin after teardown", max_w=250))
+
+add(zone(30, 750, 1860, 160, "Team teardown", kind="group", zone_id="team-lane"))
+add(tile(1600, 830, "gh", "Lead teardown", node_id="lead-teardown", parent_id="team-lane",
+         sublabel="Foundation after member scopes", max_w=220))
+
+add(flow([(172, 435), (40, 435), (40, 235), (522, 235)], step=1, style="sync",
+         source_id="preflight", target_id="foundation", label="Step 1"))
+add(flow([(578, 235), (872, 235)], step=2, style="tel",
+         source_id="foundation", target_id="graph-grant", label="Step 2"))
+add(flow([(928, 235), (1070, 235), (1070, 435), (928, 435)], step=3, style="sync",
+         source_id="graph-grant", target_id="member-stage"))
+add(flow([(928, 435), (1100, 435), (1100, 235), (1222, 235)], step=4, style="sync",
+         source_id="member-stage", target_id="vending", label="Step 4"))
+add(flow([(1628, 435), (1800, 435), (1800, 830), (1628, 830)], step=6, style="sync",
+         source_id="member-teardown", target_id="lead-teardown", label="T+2"))
+
+add(dataflow_key(
+    30, 930, 1860,
+    [
+        (1, "Step 1: private repo setup and whatif preflight."),
+        (2, "Step 2: foundation, then the one-time human Graph grant."),
+        (3, "Step 3: datacenter deployment, tests before Arc, then Arc."),
+        (4, "Step 4: vending checks readiness and records/acts as three phases."),
+        ("A", "On vending failure, earlier members remain vended; later members stop."),
+        (6, "Teardown removes member scopes, then team scope; a human removes the identity."),
+    ],
+    title="Ownership and procedural dependencies (not network traffic)",
+    cols=3,
+))
+
+out = Path(os.environ.get("DIAGRAM_OUT", repo / "diagram-out"))
+finish("diagram-13-pipeline-who-runs-what",
+       "GitHub Actions runs platform stages; people handle only human gates",
+       out_dir=out, footer="Partner Modernization Factory",
+       description="Stage timeline, profile ownership, automated readiness and teardown order.",
+       style="aac")

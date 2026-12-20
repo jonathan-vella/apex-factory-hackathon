@@ -1,36 +1,127 @@
-from dlib import *
-reset()
-add(box(30,90,1860,465,"#FFFFFF",SL,sw=2)+t(50,122,"1. Resolve the name",24,"700"))
-add(box(50,140,280,95,"#F2FAF8",TL,sw=1.5)+t(62,160,"vnet-datacenter",14,"700",TL)+card(60,168,260,58,"vm",[("vm-dev01",1)],"#FFFFFF",TL,32))
-add(box(50,258,280,100,"#F2FAF8",TL,sw=1.5)+t(62,278,"Workload spoke (outbound VNet integration)",11.5,"700",TL,mw=260)+card(60,288,260,60,"app",[("App Service workload",1)],"#FFFFFF",TL,32))
-add(t(50,382,"Both caller networks use the private IP",14,"700",GR)+t(50,402,"of afw-hub as their DNS server",14,"700",GR))
-add(rg(420,130,1460,260,"rg-hub",BL))
-add(box(440,175,680,200,BLF,BL,sw=1.8)+ic("vnet",450,180,26)+t(484,200,"vnet-hub",17,"700",BL))
-add(card(460,238,260,84,"fw",[("afw-hub",1),("Azure Firewall DNS proxy",0)],"#FFFFFF",BL,40,ls=22,sz=(18,14.5)))
-add(card(790,238,310,84,"dns",[("Azure-provided DNS",1),("Hub VNet context",0)],"#FFFFFF",BL,40,ls=22,sz=(18,14.5)))
-add(box(1170,175,690,200,TLF,TL,sw=1.8)+ic("dns",1180,180,28)+t(1216,201,"Central private DNS zones (outside the VNet)",16,"700",TL,mw=470))
-for i,z in enumerate(["privatelink.blob.core.windows.net","privatelink.servicebus.windows.net","privatelink.azurecr.io","privatelink.vaultcore.azure.net"]):
-    add(box(1185+(i%2)*335,215+(i//2)*50,325,42,"#FFFFFF",TL,sw=1.2)+t(1185+(i%2)*335+162,241+(i//2)*50,z,13,"700",anchor="middle",mw=310))
-add(chip(1520,330,420,"Azure Policy registers private endpoint DNS zone groups",TL,"#FFFFFF",12.5))
-add(arr("M330 190H395V268H460","dns")+arr("M320 318H395V298H460","dns")+circ(395,230,"1",TL))
-add(arr("M720 280H790","dns")+circ(755,258,"2",TL))
-add(arr("M1170 280H1102","dns",True,True)+circ(1136,258,"3",TL)+chip(1140,342,215,"VNet link / resolution context",TL,size=12))
-add(arr("M590 322V352H365V200H332","dns")+arr("M365 328H322","dns")+circ(470,352,"4",TL))
-# key
-for i,(n,s) in enumerate([("1","Caller sends the standard service hostname query to the afw-hub DNS proxy"),("2","The DNS proxy forwards it to Azure-provided DNS in the hub VNet context"),("3","Hub-linked central private DNS zones supply the private endpoint record"),("4","Answer returned to the caller: a private address in 10.20.n.64/26")]):
-    x=50+(i%2)*930; y=440+(i//2)*50
-    add(circ(x+13,y,n,TL)+t(x+36,y+6,s,17,mw=880))
-# lower lane
-add(box(30,575,1860,285,"#FFFFFF",SL,sw=2)+t(50,607,"2. Connect to the service",24,"700"))
-add(card(60,675,230,70,"vm",[("vm-dev01",1)],"#FFFFFF",TL,40))
-add(card(370,675,250,70,"fw",[("Hub firewall",1),("afw-hub",0)],"#FFFFFF",BL,40,ls=22,sz=(18,14.5)))
-add(box(700,650,360,130,TLF,TL,sw=1.5)+t(714,674,"snet-pe  10.20.n.64/26",16,"700",mw=330)+card(714,690,332,70,"pe",[("Blob private endpoint",1),("In snet-pe",0)],"#FFFFFF",TL,40,ls=22,sz=(17,14)))
-add(card(1140,675,260,70,"blob",[("Blob Storage",1),("Standard Blob hostname",0)],"#FFFFFF",TL,40,ls=22,sz=(18,14)))
-add(arr("M290 710H370","net")+arr("M620 710H714","net")+arr("M1046 725H1140","net"))
-add(chip(780,635,480,"HTTPS to standard Blob hostname; private destination IP",BL,size=14))
-add(t(60,820,"Other endpoint-backed services in snet-pe:",16,"700",GR)+t(420,820,"ACR  |  Service Bus  |  Key Vault",17,"700"))
-add(ic("acr",760,800,30)+ic("sb",800,800,30)+ic("kv",840,800,30))
-add(box(1450,610,420,230,AMF,AMB,sw=2)+t(1470,642,"SQL MI is different",18,"700",AM)+t(1470,670,"Delegated subnet, standard MI FQDN,",16)+t(1470,692,"no private endpoint or custom SQL",16)+t(1470,714,"private-link zone in this kit.",16)+t(1470,752,"Applications use normal service",16,"700")+t(1470,774,"hostnames. Never configure privatelink",16,"700")+t(1470,796,"names or raw endpoint IPs.",16,"700"))
-add(box(30,880,1860,100,BLF,BL,sw=1.5)+t(60,915,"DNS answers are not data packets: step 1-4 resolve a name, then the caller connects over the network to the private endpoint address.",18,"700",mw=1800)+t(60,945,"Peering and routing for these connections are shown in diagrams 04 and 08.",17,fill=GR))
-finish("diagram-07-private-dns","Standard service names resolve through central private DNS")
+"""Private DNS resolution."""
 
+import os, sys
+from pathlib import Path
+
+root = os.environ.get("APEX_DIAGRAMS_ROOT") or os.environ.get("APEX_PLUGIN_ROOT") or os.environ.get("PLUGIN_ROOT")
+copilot_home = Path(os.environ.get("COPILOT_HOME", Path.home()/".copilot"))
+repo = Path(__file__).resolve().parents[3]
+candidates = [
+    *([Path(root)/"skills/apex-python-diagrams/scripts", Path(root)/"plugins/apex-diagrams/skills/apex-python-diagrams/scripts", Path(root).parent/"apex-diagrams/skills/apex-python-diagrams/scripts"] if root else []),
+    *sorted((copilot_home/"installed-plugins").glob("*/apex-diagrams/skills/apex-python-diagrams/scripts")),
+    *sorted((Path.home()/".copilot/installed-plugins").glob("*/apex-diagrams/skills/apex-python-diagrams/scripts")),
+    repo/"plugins/apex-diagrams/skills/apex-python-diagrams/scripts",
+    repo/".github/skills/apex-python-diagrams/scripts",
+]
+scripts = next((p for p in candidates if (p/"dlib.py").is_file()), None)
+if scripts is None: raise SystemExit("APEX diagrams skill not found")
+sys.path.insert(0, str(scripts))
+from dlib import *  # noqa: E402,F403
+
+
+def main():
+    reset()
+    add(zone(30, 85, 1860, 790, "Private DNS resolution", kind="group",
+             zone_id="dns-resolution",
+             subtitle="Standard service hostnames · private endpoint addresses"))
+
+    add(zone(55, 145, 430, 570, "Member caller", kind="vnet",
+             zone_id="caller", parent_id="dns-resolution",
+             subtitle="Datacenter or VNet-integrated workload"))
+    add(tile(170, 300, "vm", "vm-dev01",
+             node_id="caller-vm", parent_id="caller",
+             sublabel="10.10.n.5"))
+    add(tile(360, 300, "app", "App Service",
+             node_id="caller-app", parent_id="caller",
+             sublabel="VNet integration"))
+    add(tile(265, 470, "dns", "Standard hostname",
+             node_id="hostname", parent_id="caller",
+             sublabel="*.blob.core.windows.net"))
+
+    add(zone(530, 145, 690, 570, "Shared hub", kind="sub",
+             zone_id="hub", parent_id="dns-resolution",
+             subtitle="rg-hub · vnet-hub 10.100.0.0/16"))
+    add(zone(555, 205, 640, 180, "vnet-hub", kind="vnet",
+             zone_id="vnet-hub", parent_id="hub",
+             subtitle="10.100.0.0/16"))
+    add(tile(710, 300, "fw", "afw-hub",
+             node_id="dns-proxy", parent_id="vnet-hub",
+             sublabel="DNS proxy"))
+    add(tile(970, 300, "dns", "Azure-provided DNS",
+             node_id="azure-dns", parent_id="vnet-hub",
+             sublabel="Hub VNet context"))
+
+    add(zone(555, 420, 640, 240, "Central private DNS zones", kind="rg",
+             zone_id="dns-zones", parent_id="hub"))
+    add(tile(680, 500, "blob", "Blob",
+             node_id="zone-blob", parent_id="dns-zones",
+             sublabel="privatelink.blob.core.windows.net", max_w=240))
+    add(tile(1060, 500, "sb", "Service Bus",
+             node_id="zone-sb", parent_id="dns-zones",
+             sublabel="privatelink.servicebus.windows.net", max_w=240))
+    add(tile(680, 595, "acr", "ACR",
+             node_id="zone-acr", parent_id="dns-zones",
+             sublabel="privatelink.azurecr.io", max_w=240))
+    add(tile(1060, 595, "kv", "Key Vault",
+             node_id="zone-kv", parent_id="dns-zones",
+             sublabel="privatelink.vaultcore.azure.net", max_w=240))
+
+    add(zone(1265, 145, 600, 570, "Member spoke", kind="sub",
+             zone_id="spoke", parent_id="dns-resolution",
+             subtitle="rg-spoke · private endpoint subnet"))
+    add(zone(1290, 205, 550, 220, "snet-pe", kind="subnet",
+             zone_id="snet-pe", parent_id="spoke",
+             subtitle="10.20.n.64/26"))
+    add(tile(1430, 300, "pe", "Private endpoint",
+             node_id="pe", parent_id="snet-pe",
+             sublabel="Private IP"))
+    add(tile(1650, 300, "blob", "PaaS service",
+             node_id="service", parent_id="snet-pe",
+             sublabel="Public network disabled", max_w=240))
+
+    add(zone(1290, 465, 550, 200, "SQL MI exception", kind="rg",
+             zone_id="sqlmi", parent_id="spoke"))
+    add(tile(1565, 555, "sqlmi", "SQL Managed Instance",
+             node_id="sqlmi-resource", parent_id="sqlmi",
+             sublabel="Private IP; standard MI hostname", max_w=450))
+
+    add(flow([(198, 300), (230, 300), (230, 470), (237, 470)], step=1, style="dns",
+             source_id="caller-vm", target_id="hostname",
+             label="DNS query"))
+    add(flow([(293, 470), (500, 470), (500, 300), (682, 300)], step=2, style="dns",
+             source_id="hostname", target_id="dns-proxy",
+             label="To hub DNS proxy"))
+    add(flow([(738, 300), (942, 300)], step=3, style="dns",
+             source_id="dns-proxy", target_id="azure-dns",
+             label="Forward"))
+    add(flow([(998, 300), (1165, 300), (1165, 420)], step=4, style="dns",
+             source_id="azure-dns", target_id="dns-zones",
+             label="Hub-linked zones"))
+    add(flow([(1195, 600), (1240, 600), (1240, 300), (1402, 300)], step=5,
+             style="private", source_id="dns-zones", target_id="pe",
+             label="Resolve, then connect"))
+    add(flow([(1458, 300), (1622, 300)], step=6, style="private",
+             source_id="pe", target_id="service",
+             label="Private HTTPS"))
+
+    add(dataflow_key(30, 898, 1860, [
+        (1, "Callers use standard service hostnames."),
+        (2, "Queries reach afw-hub as the VNet DNS server."),
+        (3, "The firewall DNS proxy forwards in the hub VNet context."),
+        (4, "Four central private DNS zones are linked to vnet-hub."),
+        (5, "The answer is the private endpoint address in snet-pe."),
+        (6, "The private endpoint connects to its PaaS service."),
+        ("A", "SQL MI has no private endpoint or privatelink DNS zone."),
+    ], title="Resolution and connection", cols=3))
+
+    out = Path(os.environ.get("DIAGRAM_OUT", ""))
+    kwargs = {"out_dir": out} if str(out) else {}
+    finish("diagram-07-private-dns",
+           "Standard service names resolve through central private DNS",
+           footer="Partner Modernization Factory | Private resolution + private endpoints",
+           description="Standard hostnames, firewall DNS proxy, central zones and private endpoint routing.",
+           style="aac", **kwargs)
+
+
+if __name__ == "__main__":
+    main()

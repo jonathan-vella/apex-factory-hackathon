@@ -1,41 +1,106 @@
-from dlib import *
-reset()
-# Stage 1
-add(box(30,100,700,800,"#F5FAFF",BL,sw=2.5)+t(50,135,"Team lead: ALZ-lite foundation",26,"700",BL)+badge(540,112,170,"ONCE PER TEAM",BL))
-add(card(50,160,660,52,"code",[("Bicep, run by the pipeline",1)],"#FFFFFF",BL,34))
-add(card(50,225,660,70,"mg",[("Management groups",1),("mg-factory, mg-factory-platform, mg-factory-corp",0)],"#FFFFFF",BL,40))
-add(card(50,305,660,54,"sub",[("Shared services subscription placed under Platform",1)],"#FFFFFF",BL,36))
-add(rg(50,372,325,230,"rg-hub",BL))
-for i,(k,a,b) in enumerate([("vnet","vnet-hub",None),("fw","Azure Firewall Standard","DNS proxy"),("fwp","Firewall policy",None),("dns","Central private DNS zones",None)]):
-    ys=[418,458,500,540][i]
-    add(box(62,ys-4,300,36,BLF,BL,sw=1.2)+ic(k,66,ys-3,28)+t(102,ys+19,a+(" ("+b+")" if b else ""),14 if i==1 else 16,"700" if i==1 else "400",mw=262))
-add(rg(385,372,325,230,"rg-management",BL))
-add(card(397,418,300,50,"law",[("log-management",1)],BLF,BL,32))
-add(card(397,478,300,60,"mi",[("id-sqlmi-directory",1),("Shared SQL MI directory identity",0)],BLF,BL,32,ls=22,sz=(17,14)))
-add(box(50,615,660,150,"#FFFFFF",BL,sw=1.5)+ic("pol",62,623,34)+t(106,648,"Core policy assignments at mg-factory-corp",20,"700"))
-pol=["Location audits","Private PaaS backends","No VM NIC public IPs","Central DNS registration","Diagnostics"]
-for i,p in enumerate(pol):
-    cx=62+(i%3)*215; cy=672+(i//3)*46
-    add(box(cx,cy,205,36,BLF,BL,sw=1.2)+t(cx+102,cy+24,p,14,"700",anchor="middle",mw=195))
-add(box(50,780,660,100,AMF,AMB,sw=2)+ic("user",62,805,38)+t(112,808,"Separate approval step, not a Bicep step",17,"700",AM)+t(112,834,"Tenant administrator grants Graph read permissions to",17)+t(112,858,"the shared SQL MI directory identity",17))
-# gap arrows
-add(arr("M735 400H825","net")+t(780,348,"Shared",15,"700",anchor="middle")+t(780,366,"foundation",15,"700",anchor="middle")+t(780,384,"ready",15,"700",anchor="middle"))
-# Stage 2
-add(box(830,100,650,800,"#F2FAF8",TL,sw=2.5)+t(850,135,"Team lead: vend each existing",24,"700",TL)+t(850,163,"workload subscription",24,"700",TL)+badge(1300,112,160,"ONCE PER MEMBER",TL))
-steps=[("sub","Place the subscription under mg-factory-corp",""),("vnet","Create rg-spoke / vnet-spoke","with snet-app, snet-pe and snet-sqlmi"),("peer","Peer spoke and existing datacenter to the hub",""),("rt","Add routes, DNS settings and","per-member firewall rules"),("bud","Apply member RBAC and workload budget",""),("pol","Record deliberate datacenter policy exemptions","with an owner and an expiry")]
-for i,(k,a,b) in enumerate(steps):
-    y=185+i*117
-    add(box(850,y,610,88,"#FFFFFF",TL,sw=1.5)+circ(876,y+44,str(i+1),TL)+ic(k,902,y+22,44))
-    add(t(960,y+(36 if b else 50),a,18,"700",mw=490)+(t(960,y+62,b,16,fill=GR) if b else ""))
-    if i<5: add(arr(f"M1155 {y+88}V{y+117}","net"))
-# gap2
-add(arr("M1485 400H1585","net")+t(1535,348,"Vended",15,"700",anchor="middle")+t(1535,366,"network",15,"700",anchor="middle")+t(1535,384,"ready",15,"700",anchor="middle"))
-# Stage 3
-add(box(1590,230,300,330,"#F2FAF8",TL,sw=2.5)+t(1610,265,"Member: deploy",22,"700",TL)+t(1610,292,"CoE archetype, C5",22,"700",TL))
-add(card(1606,315,268,110,"app",[("azd consumes the",0),("existing spoke",0)],"#FFFFFF",TL,44))
-add(box(1606,440,268,100,"#FFFFFF",TL,sw=1.5)+t(1620,470,"Deploys the application-",16)+t(1620,492,"platform resources.",16)+t(1620,520,"No new network.",16,"700"))
-add(box(30,915,1860,56,AMF,AMB,sw=2)+t(960,950,"The pipeline deploys the foundation. Agents do not deploy ALZ-lite or vending.",22,"700",anchor="middle"))
-add(box(1300,990,590,36,BLF,BL,sw=1.5)+ic("pol",1310,992,30)+t(1350,1015,"Defender Foundational CSPM only",18,"700",mw=520))
-finish("diagram-03-alz-lite-and-vending","ALZ-lite builds the shared platform; vending connects each member")
+"""Foundation, vending and archetype placement."""
+
+import os
+import sys
+from pathlib import Path
+
+root = os.environ.get("APEX_DIAGRAMS_ROOT") or os.environ.get("APEX_PLUGIN_ROOT") or os.environ.get("PLUGIN_ROOT")
+copilot_home = Path(os.environ.get("COPILOT_HOME", Path.home() / ".copilot"))
+repo = Path(__file__).resolve().parents[3]
+candidates = [
+    *( [Path(root) / "skills/apex-python-diagrams/scripts",
+        Path(root) / "plugins/apex-diagrams/skills/apex-python-diagrams/scripts",
+        Path(root).parent / "apex-diagrams/skills/apex-python-diagrams/scripts"] if root else [] ),
+    *sorted((copilot_home / "installed-plugins").glob("*/apex-diagrams/skills/apex-python-diagrams/scripts")),
+    *sorted((Path.home() / ".copilot/installed-plugins").glob("*/apex-diagrams/skills/apex-python-diagrams/scripts")),
+    repo / "plugins/apex-diagrams/skills/apex-python-diagrams/scripts",
+    repo / ".github/skills/apex-python-diagrams/scripts",
+]
+scripts = next((p for p in candidates if (p / "dlib.py").is_file()), None)
+if scripts is None:
+    raise SystemExit("APEX diagrams skill not found")
+sys.path.insert(0, str(scripts))
+from dlib import *  # noqa: E402,F403
 
 
+def main():
+    reset()
+    add(zone(30, 85, 560, 790, "Step 2 · Foundation", kind="sub",
+             zone_id="step-foundation", subtitle="Team lead · T-7 · once per team"))
+    add(zone(55, 145, 510, 310, "mg-factory hierarchy", kind="rg",
+             zone_id="foundation-mg", parent_id="step-foundation",
+             subtitle="Tenant Root → mg-factory → Platform / Corp"))
+    add(tile(155, 260, "mg", "mg-factory-platform",
+             node_id="mg-platform", parent_id="foundation-mg", sublabel="Shared subscription", max_w=170))
+    add(tile(385, 260, "mg", "mg-factory-corp",
+             node_id="mg-corp", parent_id="foundation-mg", sublabel="Member subscriptions"))
+
+    add(zone(55, 470, 510, 280, "Shared services subscription", kind="rg",
+             zone_id="shared-services", parent_id="step-foundation",
+             subtitle="Placed under Platform"))
+    add(tile(155, 580, "fw", "Azure Firewall Standard",
+             node_id="firewall", parent_id="shared-services", sublabel="vnet-hub · DNS proxy"))
+    add(tile(290, 580, "dns", "Central private DNS",
+             node_id="dns-zones", parent_id="shared-services", sublabel="4 hub-linked zones"))
+    add(tile(425, 580, "law", "log-management",
+             node_id="law", parent_id="shared-services", sublabel="Central diagnostics"))
+    add(tile(290, 680, "mi", "id-sqlmi-directory",
+             node_id="sqlmi-id", parent_id="shared-services", sublabel="Separate Graph grant"))
+
+    add(zone(630, 85, 680, 790, "Step 4 · Vending", kind="sub",
+             zone_id="step-vending", subtitle="Team lead · T-1 · every workload"))
+    add(zone(655, 145, 630, 510, "Member workload subscription", kind="rg",
+             zone_id="workload", parent_id="step-vending",
+             subtitle="Moved under mg-factory-corp"))
+    add(tile(755, 270, "sub", "Subscription + budget",
+             node_id="subscription", parent_id="workload", sublabel="$500 · 80% alert"))
+    add(tile(955, 270, "vnet", "vnet-spoke",
+             node_id="spoke", parent_id="workload", sublabel="10.20.n.0/24"))
+    add(tile(1155, 270, "vm", "Existing datacenter",
+             node_id="datacenter", parent_id="workload", sublabel="10.10.n.0/24"))
+    add(tile(755, 430, "peer", "Hub peerings",
+             node_id="peerings", parent_id="workload", sublabel="Datacenter + spoke"))
+    add(tile(955, 430, "rt", "Routes + DNS",
+             node_id="routes", parent_id="workload", sublabel="Firewall next hop"))
+    add(tile(1155, 430, "fwp", "Firewall rules",
+             node_id="firewall-rules", parent_id="workload", sublabel="rcg-member-n"))
+    add(tile(955, 560, "arc", "Readiness gate",
+             node_id="readiness", parent_id="workload", sublabel="Arc + VNet checked"))
+
+    add(zone(1350, 85, 540, 790, "C5 · CoE archetype", kind="sub",
+             zone_id="step-c5", subtitle="Member · azd provision on Day 1"))
+    add(zone(1375, 145, 490, 510, "Existing member vended network", kind="rg",
+             zone_id="c5-network", parent_id="step-c5",
+             subtitle="No new network is created"))
+    add(tile(1500, 300, "app", "App Service",
+             node_id="app", parent_id="c5-network", sublabel="Public web front end"))
+    add(tile(1700, 300, "sqlmi", "SQL Managed Instance",
+             node_id="sqlmi", parent_id="c5-network", sublabel="No public endpoint"))
+    add(tile(1500, 470, "pe", "Private endpoints",
+             node_id="pes", parent_id="c5-network", sublabel="ACR · Blob · KV · SB"))
+    add(tile(1700, 470, "blob", "Teaching uploads",
+             node_id="blob", parent_id="c5-network", sublabel="Standard hostname"))
+
+    add(flow([(590, 300), (630, 300)], step=1, style="sync",
+             source_id="step-foundation", target_id="step-vending",
+             label="Foundation precedes vending"))
+    add(flow([(1310, 300), (1350, 300)], step=2, style="sync",
+             source_id="step-vending", target_id="step-c5",
+             label="C5 consumes existing spoke"))
+    add(dataflow_key(30, 920, 1860, [
+        (1, "Foundation (Step 2) is deployed once by the team lead at T-7."),
+        (2, "Vending (Step 4) precedes C5; C5 consumes the existing vended spoke."),
+        ("A", "Arrows show procedure and ownership, not network traffic."),
+    ], title="Lifecycle and ownership", cols=3))
+
+    out = Path(os.environ.get("DIAGRAM_OUT", ""))
+    kwargs = {"out_dir": out} if str(out) else {}
+    finish("diagram-03-alz-lite-and-vending",
+           "Foundation, vending and archetype placement",
+           footer="Partner Modernization Factory | Step 2 → Step 4 → C5",
+           description="Foundation ownership, member vending, and C5 deployment of the CoE archetype.",
+           style="aac", **kwargs)
+
+
+if __name__ == "__main__":
+    main()
