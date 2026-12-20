@@ -1,56 +1,124 @@
-from dlib import *
-reset()
-def stop(x,y): return f'<circle cx="{x}" cy="{y}" r="14" fill="#FFFFFF" stroke="{SL}" stroke-width="2.5"/><path d="M{x-7} {y-7}L{x+7} {y+7}M{x+7} {y-7}L{x-7} {y+7}" stroke="{SL}" stroke-width="3"/>'
-# Panel A
-add(box(30,95,510,650,"#F5F7FA",SL,sw=2)+t(50,128,"Before migration",24,"700",SL))
-add(card(50,150,470,92,"sqls",[("SQL Server 2022 on vm-app01",1),("ContosoUniversity: source, read/write",0)],"#FFFFFF",SL,44,ls=24,sz=(18,15)))
-add(card(50,310,225,70,"app",[("Legacy IIS app",1),("on vm-app01",0)],"#FFFFFF",SL,36,ls=22,sz=(16,14)))
-add(card(295,310,225,70,"vm",[("Workload generator",1),("on vm-dev01",0)],"#FFFFFF",TL,36,ls=22,sz=(16,14)))
-add(arr("M162 310V242","net")+arr("M407 310V242","net")+chip(285,278,120,"read/write",BL,size=13,h=22))
-add(card(50,450,470,80,"sqlmi",[("SQL MI in snet-sqlmi",1),("Provisioned in the spoke, waiting",0)],"#EEF2F6",SL,44,ls=24,sz=(18,15)))
-add(card(50,600,470,100,"arc",[("Azure Arc",1),("Portal assessment and",0),("migration orchestration",0)],"#FFFFFF",SL,44,ls=22,sz=(18,14.5)))
-add(arr("M50 650H38V196H50","tel"))
-add(chip2(285,560,330,"Management relationship only","not in the data path",SL,"#FFFFFF",13))
-# Panel B
-add(box(570,95,760,650,"#FFF9EC",AMB,sw=2)+t(590,128,"Replication and validation",24,"700",AM))
-add(card(590,150,230,92,"sqls",[("Source SQL Server",1),("Read/write",0)],"#FFFFFF",SL,40,ls=24,sz=(17,15)))
-add(card(895,150,150,92,"fw",[("Hub firewall",1),("afw-hub",0)],"#FFFFFF",BL,34,ls=24,sz=(14,13)))
-add(card(1100,150,210,92,"sqlmi",[("SQL MI",1),("Read-only replica",0)],"#FFFFFF",TL,40,ls=24,sz=(17,14)))
-add(arr("M820 196H895","mig",sw=5)+arr("M1045 196H1100","mig",sw=5))
-add(chip(960,270,300,"MI link: real-time replication",AM,AMF,14))
-add(box(590,310,340,92,"#FFFFFF",AM,sw=1.5)+t(604,336,"Source to MI: TCP 5022 and 11000-11999",14.5,"700",mw=320)+t(604,362,"MI to source: TCP 5022",14.5,"700")+t(604,388,"Replication goes through the hub firewall",13,fill=GR,mw=320))
-add(box(590,440,300,140,"#FFFFFF",AM,sw=1.5)+t(604,466,"Validation",18,"700",AM))
-for i,s in enumerate(["Row counts","Checksums","Objects","Replication lag"]): add(t(612,492+i*24,"\u2022 "+s,16))
-d=f'<polygon points="1060,450 1130,505 1060,560 990,505" fill="{AMF}" stroke="{AMB}" stroke-width="2.5"/>'+t(1060,510,"Go / no-go",15,"700",anchor="middle")
-add(d+arr("M890 505H990","mig"))
-add(arr("M1130 505H1250","mig")+t(1190,492,"Go",15,"700","#8A5A00","middle")+t(1250,508,"",1))
-add(box(1250,450,70,110,AMF,AMB,sw=1.5)+t(1285,495,"Planned",12.5,"700",anchor="middle")+t(1285,512,"cutover",12.5,"700",anchor="middle"))
-add(arr("M1060 560V620","mig")+t(1076,596,"No-go",15,"700","#8A5A00"))
-add(box(910,620,410,100,"#FFFFFF",AM,sw=1.5)+t(925,650,"Abort before cutover",17,"700",mw=380)+t(925,676,"Clean the target copy and reseed if needed",14.5,mw=380)+t(925,700,"Source remains read/write",14.5,mw=380))
-add(box(590,610,300,110,"#FFFFFF",SL,sw=1.2)+t(604,640,"Target database",15,"700")+t(604,664,"Read-only replica",15)+t(604,690,"Source stays read/write",15))
-# Panel C
-add(box(1360,95,530,650,"#F2FAF8",TL,sw=2)+t(1380,128,"After planned cutover",24,"700",TL))
-add(card(1380,150,235,70,"app",[("Legacy IIS app",1),("Stopped",0)],"#EEF2F6",SL,34,ls=22,sz=(16,14)))
-add(card(1635,150,235,70,"vm",[("Workload generator",1),("Stopped",0)],"#EEF2F6",SL,34,ls=22,sz=(16,14)))
-add(stop(1598,162)+stop(1853,162))
-add(card(1380,260,490,70,"sqls",[("Source SQL Server",1),("Retained; writers stopped",0)],"#EEF2F6",SL,40,ls=22,sz=(17,14.5)))
-add(arr("M1625 330V450","off")+f'<rect x="1595" y="372" width="60" height="16" fill="#F2FAF8"/>'+chip(1625,395,200,"MI link removed at cutover",SL,"#FFFFFF",12.5,h=24))
-add(card(1380,450,490,80,"sqlmi",[("SQL MI",1),("Live: read/write",0)],TLF,TL,44,ls=24,sz=(18,15)))
-add(card(1380,610,490,80,"app",[("App Service Linux",1),("Modernized Contoso University",0)],TLF,TL,44,ls=24,sz=(18,15)))
-add(arr("M1625 610V530","id")+chip(1740,570,130,"Managed identity",PU,PUF,13,h=24))
-# strip
-steps=["Prepare and seed","Validate replica","Stop all source writers","Confirm no lag and perform planned portal cutover","Create app database user and write Key Vault connection secret","Switch App Service to the modernized image"]
-for i,s in enumerate(steps):
-    x=30+i*312
-    add(box(x,765,300,100,"#FFFFFF",AM,sw=1.8)+circ(x+24,790,str(i+1),AM))
-    words=s.split(" "); lines=[]; cur=""
-    for w in words:
-        if len(cur+" "+w)>26: lines.append(cur); cur=w
-        else: cur=(cur+" "+w).strip()
-    lines.append(cur)
-    for j,l in enumerate(lines[:4]): add(t(x+46 if j<1 else x+14,796+j*21 if j<1 else 818+(j-1)*21,l,15,"700",mw=250))
-add(box(30,890,1860,110,AMF,AMB,sw=2))
-for i,s in enumerate(["The source is not automatically made read-only by cutover","Abort before cutover is not automatic post-cutover rollback","The modernized app first runs on App Service at the end of C7"]):
-    add(t(50,925+i*30,"\u2022 "+s,19,"700",mw=1800))
-finish("diagram-10-migration-cutover","MI link: replicate, validate, stop writers, then cut over")
+"""Generate the MI link migration and cutover diagram in AAC style."""
 
+import os
+import sys
+from pathlib import Path
+
+root = os.environ.get("APEX_DIAGRAMS_ROOT") or os.environ.get("APEX_PLUGIN_ROOT") or os.environ.get("PLUGIN_ROOT")
+copilot_home = Path(os.environ.get("COPILOT_HOME", Path.home() / ".copilot"))
+repo = Path(__file__).resolve().parents[3]
+candidates = [
+    *(
+        [
+            Path(root) / "skills" / "apex-python-diagrams" / "scripts",
+            Path(root) / "plugins" / "apex-diagrams" / "skills" / "apex-python-diagrams" / "scripts",
+            Path(root).parent / "apex-diagrams" / "skills" / "apex-python-diagrams" / "scripts",
+        ]
+        if root else []
+    ),
+    *sorted((copilot_home / "installed-plugins").glob("*/apex-diagrams/skills/apex-python-diagrams/scripts")),
+    *sorted((Path.home() / ".copilot" / "installed-plugins").glob("*/apex-diagrams/skills/apex-python-diagrams/scripts")),
+    repo / "plugins" / "apex-diagrams" / "skills" / "apex-python-diagrams" / "scripts",
+    repo / ".github" / "skills" / "apex-python-diagrams" / "scripts",
+]
+scripts = next((path for path in candidates if (path / "dlib.py").is_file()), None)
+if scripts is None:
+    raise SystemExit("APEX diagrams skill not found.")
+sys.path.insert(0, str(scripts))
+
+from dlib import add, dataflow_key, finish, flow, reset, tile, zone
+
+
+reset()
+
+add(zone(
+    30, 82, 480, 735,
+    "1  Prepare and seed",
+    kind="onprem", zone_id="source",
+    subtitle="Before cutover",
+))
+add(tile(155, 210, "sqls", "Source SQL Server", node_id="source-sql", parent_id="source", sublabel="vm-app01; read/write", max_w=220))
+add(tile(155, 350, "app", "Legacy IIS app", node_id="legacy-app", parent_id="source", sublabel="Writes to source", max_w=220))
+add(tile(155, 490, "vm", "vm-dev01", node_id="dev-vm", parent_id="source", sublabel="Modernization and validation", max_w=220))
+add(tile(155, 630, "arc", "Azure Arc", node_id="arc", parent_id="source", sublabel="Assessment and migration portal", max_w=220))
+
+add(zone(
+    540, 82, 840, 735,
+    "2  Replicate and validate",
+    kind="sub", zone_id="replication",
+    subtitle="MI link; read-only replica",
+))
+add(tile(680, 210, "fw", "Hub firewall", node_id="firewall", parent_id="replication", sublabel="Replication policy", max_w=210))
+add(tile(930, 210, "sqlmi", "SQL Managed Instance", node_id="sqlmi-replica", parent_id="replication", sublabel="Read-only replica", max_w=240))
+add(tile(1180, 210, "mi", "Directory identity", node_id="directory-identity", parent_id="replication", sublabel="id-sqlmi-directory", max_w=220))
+
+add(flow([(265, 210), (540, 210), (540, 210), (590, 210)], step=1, style="sync", source_id="source-sql", target_id="firewall", label="TCP 5022 / 11000-11999"))
+add(flow([(790, 210), (930, 210)], step=2, style="sync", source_id="firewall", target_id="sqlmi-replica", label="Real-time replication"))
+add(flow([(1040, 210), (1180, 210)], step=3, style="sync", source_id="sqlmi-replica", target_id="directory-identity", label="Directory lookup"))
+
+add(zone(
+    570, 330, 780, 160,
+    "Validation gate",
+    kind="rg", zone_id="validation", parent_id="replication",
+))
+add(tile(700, 400, "sqls", "Compare source", node_id="compare-source", parent_id="validation", sublabel="Row counts and checksums", max_w=220))
+add(tile(930, 400, "sqlmi", "Check replica", node_id="check-replica", parent_id="validation", sublabel="Objects and lag", max_w=220))
+add(tile(1160, 400, "mon", "Go / no-go", node_id="go-no-go", parent_id="validation", sublabel="Counts, objects and lag", max_w=220))
+add(flow([(810, 400), (930, 400)], step=4, style="sync", source_id="compare-source", target_id="check-replica"))
+add(flow([(1040, 400), (1160, 400)], step=5, style="sync", source_id="check-replica", target_id="go-no-go"))
+
+add(zone(
+    570, 520, 780, 220,
+    "Pre-cutover abort",
+    kind="onprem", zone_id="abort", parent_id="replication",
+))
+add(tile(720, 620, "arc", "Cancel migration", node_id="cancel", parent_id="abort", sublabel="No source rollback required", max_w=220))
+add(tile(990, 620, "sqlmi", "Delete MI copy", node_id="delete-copy", parent_id="abort", sublabel="Only when a copy remains", max_w=220))
+add(tile(1220, 620, "sqlmi", "Restart MI link", node_id="reseed", parent_id="abort", sublabel="Source stays read/write", max_w=220))
+add(flow([(830, 620), (990, 620)], step=6, style="async", source_id="cancel", target_id="delete-copy", label="Abort before cutover"))
+add(flow([(1100, 620), (1220, 620)], step=7, style="async", source_id="delete-copy", target_id="reseed", label="Clean reseed"))
+
+add(zone(
+    1390, 82, 500, 735,
+    "3  Planned cutover and go live",
+    kind="rg", zone_id="cutover",
+    subtitle="C7, after validation",
+))
+add(tile(1500, 210, "sqls", "Stop source writers", node_id="stop-writers", parent_id="cutover", sublabel="Legacy app and vm-dev01", max_w=220))
+add(tile(1500, 350, "sqlmi", "Cut over SQL MI", node_id="sqlmi-live", parent_id="cutover", sublabel="Sole live read/write copy", max_w=220))
+add(tile(1500, 490, "kv", "Write database secret", node_id="kv-secret", parent_id="cutover", sublabel="DB connection secret", max_w=180))
+add(tile(1500, 630, "app", "App Service app", node_id="app-service", parent_id="cutover", sublabel="Modernized image; C7", max_w=220))
+
+add(flow([(1188, 400), (1325, 400), (1325, 310), (1370, 310), (1370, 210), (1472, 210)], step=8, style="sync", source_id="go-no-go", target_id="stop-writers"))
+add(flow([(1528, 210), (1670, 210), (1670, 350), (1528, 350)], step=9, style="sync", source_id="stop-writers", target_id="sqlmi-live"))
+add(flow([(1528, 350), (1670, 350), (1670, 490), (1528, 490)], step=10, style="sync", source_id="sqlmi-live", target_id="kv-secret"))
+add(flow([(1528, 490), (1670, 490), (1670, 630), (1528, 630)], step=11, style="sync", source_id="kv-secret", target_id="app-service"))
+
+add(dataflow_key(
+    30, 918, 1860,
+    [
+        (1, "Prepare source; start the MI link."),
+        (2, "The real-time replica seeds through the hub firewall."),
+        (3, "SQL MI uses the shared directory identity."),
+        (4, "Validate counts, checksums, objects and lag."),
+        (5, "Proceed only when validation passes."),
+        (6, "A pre-cutover abort cancels and cleans the MI copy."),
+        (7, "Restart the link to reseed; source stays read/write."),
+        (8, "Stop all writers and confirm no lag."),
+        (9, "The portal cutover removes the link."),
+        (10, "Create the app DB user; write the Entra DB secret."),
+        (11, "Switch App Service to the C6 image."),
+    ],
+    title="C7 cutover sequence (abort before cutover is not post-cutover rollback)",
+    cols=4,
+))
+
+out = Path(os.environ.get("DIAGRAM_OUT", "diagram-out"))
+finish(
+    "diagram-10-migration-cutover",
+    "MI link: prepare, replicate, validate and cut over",
+    out_dir=out,
+    footer="Partner Modernization Factory | C7",
+    description="Separates pre-cutover abort and reseed from post-cutover go-live: C6 publishes the image, C7 makes the app live.",
+    style="aac",
+)

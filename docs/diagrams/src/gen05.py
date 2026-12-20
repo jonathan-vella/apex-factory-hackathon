@@ -1,57 +1,104 @@
-from dlib import *
-reset()
-add(sub(30,95,1370,915,"Member n workload subscription",TL,"#F2FAF8","SIMULATED ON AZURE VMs",230))
-add(rg(50,145,1330,845,"rg-datacenter",TL))
-add(box(65,190,1300,785,"#FFFFFF",TL,sw=1.8)+ic("vnet",75,194,28)+t(111,216,"vnet-datacenter  10.10.n.0/24",19,"700",TL,mw=420))
-add(box(80,235,935,610,TLF,TL,sw=1.5)+t(95,262,"snet-servers  10.10.n.0/25",18,"700",mw=330)+ic("nsg",430,238,32)+t(466,262,"nsg-servers attached",16,fill=GR,mw=200))
-# vm-app01
-add(box(95,330,420,495,"#FFFFFF",SL,sw=2)+ic("vm",105,338,44)+t(160,362,"vm-app01   10.10.n.4",19,"700",mw=330)+t(160,384,"Windows Server 2022",16,fill=GR))
-items=[("app","IIS: Contoso University","ASP.NET MVC 5 / .NET Framework 4.8"),("sqls","SQL Server 2022 Developer","ContosoUniversity database"),("disk","Data disk","SQL data and logs"),("folder","Local teaching-material uploads",""),("queue","MSMQ private queue",""),("arcsql","Arc-enabled server","and SQL assessment")]
-y=405
-for k,a,b in items:
-    if k=="folder": add(folder(108,y+8,30))
-    else: add(ic(k,106,y+4,34))
-    add(t(152,y+(18 if b else 26),a,16,"700",mw=350)+(t(152,y+38,b,14,fill=GR,mw=350) if b else ""))
-    y+=68 if b else 56
-# vm-dev01
-add(box(545,330,455,495,"#FFFFFF",TL,sw=2)+ic("vm",555,338,44)+t(610,362,"vm-dev01   10.10.n.5",19,"700",mw=330)+t(610,384,"Windows 11 Enterprise",16,fill=GR))
-dv=[("code","VS Code and GitHub Copilot","Upgrade agent"),("dev",".NET 10 SDK and","\u002eNET Framework 4.8 developer pack"),("sqls","SQL tooling and workload generator",""),("cli","Git, Azure CLI and PowerShell","")]
-y=410
-for k,a,b in dv:
-    add(ic(k,556,y+2,34)+t(602,y+(18 if b else 26),a,16,"700",mw=380)+(t(602,y+38,b,14,fill=GR,mw=380) if b else ""))
-    y+=68 if b else 56
-add(box(555,690,435,115,TLF,TL,sw=1.2)+t(572,722,"Role",15,"700",TL)+t(572,748,"App modernization and",17,"700")+t(572,772,"private data-plane tools",17,"700"))
-# bastion subnet
-add(box(1035,235,315,260,"#FFFFFF",TL,sw=1.5)+t(1049,262,"AzureBastionSubnet",17,"700",mw=280)+t(1049,284,"10.10.n.192/26",16,fill=GR))
-add(card(1047,300,291,70,"bas",[("Bastion Standard",1),("bas-datacenter",0)],TLF,TL,40,ls=22,sz=(17,14)))
-add(card(1047,386,291,62,"pip",[("Public IP",1),("pip-bas-datacenter",0)],"#FFFFFF",SL,34,ls=22,sz=(16,14)))
-# NAT
-add(box(1035,520,315,190,"#FFFFFF",TL,sw=1.5)+t(1049,547,"Associated with snet-servers",15,"700",mw=290))
-add(card(1047,565,291,70,"nat",[("NAT Gateway",1),("nat-datacenter",0)],TLF,TL,40,ls=22,sz=(17,14)))
-add(card(1047,645,291,54,"pip",[("pip-nat-datacenter",1)],"#FFFFFF",SL,32,sz=(15,14)))
-# external right
-add(box(1440,520,440,120,"#FFFFFF",SL,sw=1.8)+t(1660,568,"Internet",22,"700",anchor="middle")+t(1660,600,"Outbound only",17,fill=GR,anchor="middle"))
-add(box(1440,690,440,110,BLF,BL,sw=1.8)+ic("vnet",1452,720,36)+t(1500,730,"Shared hub",19,"700")+t(1500,754,"Added in C2",16,fill=GR)+t(1500,778,"Peered with the datacenter VNet",14,fill=GR,mw=370))
-add(box(1440,850,440,110,"#FFFFFF",SL,sw=1.8)+ic("arc",1452,880,40)+t(1505,892,"Azure Arc control plane",18,"700",mw=360)+t(1505,918,"Onboarding and migration assessment",14,fill=GR,mw=360))
-# flows
-add(arr("M1047 335H1000","net"))  # placeholder removed below
-o.pop()
-add(arr("M1047 335H1002","net")); o.pop()
-add(arr("M1047 345H1003","net")); o.pop()
-add(arr("M1045 310H1030V440H1003","net")); o.pop()
-add(arr("M1047 330H1025V345H1002","net"))
-add(arr("M1047 330H1025V300H305V330","net"))
-add(chip(700,300,130,"Private RDP",BL))
-# dev -> app SQL
-add(arr("M775 825V890H305V825","net"))
-add(chip(540,890,330,"Local development and DB workload",BL))
-# NAT egress
-add(arr("M1015 600H1047","net"));add(arr("M1338 600H1440","net"))
-# peering
-add(arr("M1350 745H1440","net",True,True))
-# arc management
-add(arr("M200 825V925H1440","tel")); add(chip(820,925,330,"Management only, not database replication",SL))
+"""Simulated datacenter."""
 
-add(box(1440,95,440,270,AMF,AMB,sw=2)+t(1460,130,"Notes",20,"700",AM)+t(1460,165,"Deployed before the event",16,mw=400)+t(1460,195,"Simulated on-premises estate",16,mw=400)+t(1460,215,"hosted on Azure VMs",16)+t(1460,250,"No VM public IPs",16,"700")+t(1460,285,"Arc on Azure VMs is lab-only,",16)+t(1460,305,"not a customer deployment",16)+t(1460,325,"recommendation",16))
-finish("diagram-05-simulated-datacenter","The member datacenter: legacy estate and private development workstation")
+import os, sys
+from pathlib import Path
 
+root = os.environ.get("APEX_DIAGRAMS_ROOT") or os.environ.get("APEX_PLUGIN_ROOT") or os.environ.get("PLUGIN_ROOT")
+copilot_home = Path(os.environ.get("COPILOT_HOME", Path.home()/".copilot"))
+repo = Path(__file__).resolve().parents[3]
+candidates = [
+    *([Path(root)/"skills/apex-python-diagrams/scripts", Path(root)/"plugins/apex-diagrams/skills/apex-python-diagrams/scripts", Path(root).parent/"apex-diagrams/skills/apex-python-diagrams/scripts"] if root else []),
+    *sorted((copilot_home/"installed-plugins").glob("*/apex-diagrams/skills/apex-python-diagrams/scripts")),
+    *sorted((Path.home()/".copilot/installed-plugins").glob("*/apex-diagrams/skills/apex-python-diagrams/scripts")),
+    repo/"plugins/apex-diagrams/skills/apex-python-diagrams/scripts",
+    repo/".github/skills/apex-python-diagrams/scripts",
+]
+scripts = next((p for p in candidates if (p/"dlib.py").is_file()), None)
+if scripts is None: raise SystemExit("APEX diagrams skill not found")
+sys.path.insert(0, str(scripts))
+from dlib import *  # noqa: E402,F403
+
+
+def main():
+    reset()
+    add(zone(30, 85, 1860, 790, "Member workload subscription", kind="sub",
+             zone_id="sub-member", subtitle="Step 3 readiness · simulated on-premises estate"))
+    add(zone(55, 145, 1810, 690, "rg-datacenter", kind="rg",
+             zone_id="rg-dc", parent_id="sub-member"))
+    add(zone(80, 205, 1320, 580, "vnet-datacenter", kind="vnet",
+             zone_id="vnet-dc", parent_id="rg-dc", subtitle="10.10.n.0/24"))
+    add(zone(105, 260, 760, 445, "snet-servers", kind="subnet",
+             zone_id="snet-servers", parent_id="vnet-dc",
+             subtitle="10.10.n.0/25 · nsg-servers · no default outbound"))
+
+    add(tile(250, 390, "vm", "vm-app01",
+             node_id="vm-app", parent_id="snet-servers",
+             sublabel="10.10.n.4 · IIS + SQL Server", max_w=260))
+    add(tile(250, 530, "sqls", "ContosoUniversity",
+             node_id="sql-app", parent_id="snet-servers",
+             sublabel="SQL 2022 · ContosoUniversity", max_w=260))
+    add(tile(250, 635, "disk", "F: SQL data",
+             node_id="sql-disk", parent_id="snet-servers",
+             sublabel="P30 · SQL data and logs", max_w=260))
+
+    add(tile(610, 390, "vm", "vm-dev01",
+             node_id="vm-dev", parent_id="snet-servers",
+             sublabel="10.10.n.5 · Windows 11", max_w=260))
+    add(tile(610, 530, "code", "Copilot workspace",
+             node_id="dev-code", parent_id="snet-servers",
+             sublabel=".NET 10 · Git · azd · SSMS", max_w=260))
+    add(tile(610, 635, "arc", "Azure Arc",
+             node_id="arc-app", parent_id="snet-servers",
+             sublabel="vm-app01 onboarding in Step 3", max_w=260))
+
+    add(zone(920, 260, 455, 445, "AzureBastionSubnet", kind="subnet",
+             zone_id="snet-bastion", parent_id="vnet-dc",
+             subtitle="10.10.n.192/26"))
+    add(tile(1148, 390, "bas", "bas-datacenter",
+             node_id="bastion", parent_id="snet-bastion",
+             sublabel="Bastion Standard · native RDP", max_w=260))
+    add(tile(1148, 530, "pip", "pip-bas-datacenter",
+             node_id="pip-bastion", parent_id="snet-bastion",
+             sublabel="Standard public IP"))
+
+    add(zone(1440, 260, 400, 445, "Internet egress", kind="subnet",
+             zone_id="egress", parent_id="rg-dc",
+             subtitle="Separate from Bastion administration"))
+    add(tile(1640, 390, "nat", "nat-datacenter",
+             node_id="nat", parent_id="egress",
+             sublabel="Associated with snet-servers", max_w=280))
+    add(tile(1640, 530, "pip", "pip-nat-datacenter",
+             node_id="pip-nat", parent_id="egress",
+             sublabel="Standard static public IP", max_w=260))
+
+    add(flow([(278, 390), (410, 390), (410, 530), (278, 530)], step=1, style="sync",
+             source_id="vm-app", target_id="sql-app", label="IIS → SQL"))
+    add(flow([(638, 390), (800, 390), (800, 530), (638, 530)], step=2, style="sync",
+             source_id="vm-dev", target_id="dev-code"))
+    add(flow([(1176, 390), (1320, 390), (1320, 530), (1176, 530)], step=3, style="private",
+             source_id="bastion", target_id="pip-bastion"))
+    add(flow([(1668, 390), (1800, 390), (1800, 530), (1668, 530)], step=4, style="sync",
+             source_id="nat", target_id="pip-nat"))
+    add(flow([(638, 635), (820, 635), (820, 790), (1410, 790), (1410, 390), (1612, 390)], step=5,
+             style="tel", source_id="arc-app", target_id="nat",
+             label="Step 3 Arc onboarding"))
+
+    add(dataflow_key(30, 898, 1860, [
+        (1, "IIS on vm-app01 uses SQL Server locally."),
+        (2, "vm-dev01 provides the modernization and private data-plane workstation."),
+        (3, "Bastion Standard provides inbound administrative access; no VM public IP."),
+        (4, "NAT Gateway provides outbound internet access from snet-servers."),
+        (5, "Step 3 tests first, then Arc onboarding; C2 does not deploy this datacenter."),
+    ], title="Datacenter readiness", cols=3))
+
+    out = Path(os.environ.get("DIAGRAM_OUT", ""))
+    kwargs = {"out_dir": out} if str(out) else {}
+    finish("diagram-05-simulated-datacenter",
+           "Simulated datacenter readiness",
+           footer="Partner Modernization Factory | Step 3 · Test, then Arc",
+           description="Legacy application and SQL VM, development workstation, Bastion, NAT and Arc readiness.",
+           style="aac", **kwargs)
+
+
+if __name__ == "__main__":
+    main()

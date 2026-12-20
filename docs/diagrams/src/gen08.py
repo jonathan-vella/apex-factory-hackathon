@@ -1,46 +1,137 @@
-from dlib import *
-reset()
-add(box(30,175,490,705,"#F2FAF8",TL,sw=2)+ic("rg",44,183,32)+t(86,207,"rg-spoke",20,"700",TL)+t(180,207,"created by vending in C2",15,fill=GR))
-add(box(45,225,460,640,"#FFFFFF",TL,sw=1.8)+ic("vnet",55,230,28)+t(91,251,"vnet-spoke  10.20.n.0/24",17,"700",TL))
-add(card(60,268,430,92,"subnet",[("snet-app  10.20.n.0/26",1),("Delegated to Microsoft.Web/serverFarms",0)],TLF,TL,36,ls=22,sz=(17,14)))
-add(box(60,375,430,400,TLF,TL,sw=1.5)+ic("subnet",68,381,34)+t(110,405,"snet-pe  10.20.n.64/26",17,"700"))
-pes=[("pe-acr",455),("pe-blob",545),("pe-sb",635),("pe-kv",725)]
-for n,y in pes: add(card(76,y-30,398,60,"pe",[(n,1)],"#FFFFFF",TL,34,sz=(16,14)).replace('"#FFFFFF" stroke','"#FFFFFF" stroke'))
-add(card(60,790,430,66,"subnet",[("snet-sqlmi  10.20.n.128/26",1),("Delegated to Microsoft.Sql/managedInstances",0)],TLF,TL,36,ls=22,sz=(17,13.5)))
-# right rg
-add(box(700,175,800,705,"#F2FAF8",TL,sw=2)+ic("rg",714,183,32)+t(756,207,"rg-university-&lt;suffix&gt;",20,"700",TL)+t(1290,207,"deployed by azd in C5",15,fill=GR))
-c1=740; w1=380
-add(card(c1,235,w1,80,"app",[("Web app",1),("app-university-&lt;suffix&gt;",0)],TLF,TL,40,ls=22,sz=(18,14)))
-add(card(c1,415,w1,80,"acr",[("ACR Premium",1),("cruniversity&lt;suffix&gt;",0)],TLF,TL,40,ls=22,sz=(18,14)))
-add(card(c1,505,w1,80,"blob",[("Blob Storage",1),("stuniversity&lt;suffix&gt;, container teaching-materials",0)],TLF,TL,40,ls=22,sz=(18,12.5)))
-add(card(c1,595,w1,80,"sb",[("Service Bus Premium",1),("sbns-university-&lt;suffix&gt;, queue notifications",0)],TLF,TL,40,ls=22,sz=(18,12.5)))
-add(card(c1,685,w1,80,"kv",[("Key Vault",1),("kv-university-&lt;suffix&gt;",0)],TLF,TL,40,ls=22,sz=(18,14)))
-add(card(c1,775,w1,80,"sqlmi",[("SQL Managed Instance",1),("sqlmi-university-&lt;suffix&gt;, General Purpose, 4 vCores",0)],TLF,TL,40,ls=22,sz=(18,12)))
-c2=1140; w2=330
-add(card(c2,235,w2,80,"asp",[("App Service plan",1),("asp-university-&lt;suffix&gt;, Linux P0v3",0)],TLF,TL,40,ls=22,sz=(18,14)))
-add(card(c2,415,w2,80,"ai",[("Application Insights",1),("appi-university-&lt;suffix&gt;",0)],TLF,TL,40,ls=22,sz=(18,14)))
-add(card(c2,505,w2,80,"mi",[("User-assigned identity",1),("id-university-&lt;suffix&gt;",0)],TLF,TL,40,ls=22,sz=(18,14)))
-# browser
-add(box(950,95,280,56,"#FFFFFF",SL,sw=1.8)+t(1090,130,"Browser",20,"700",anchor="middle"))
-add(arr("M1090 151V235","net")+chip(1090,193,120,"Public HTTPS",BL,size=13))
-# attachments
-add(arr("M740 275H490","net")+chip2(615,248,215,"Outbound VNet integration","image pull enabled",BL,size=12))
-for n,y in pes: pass
-for y in (455,545,635,725): add(f'<path d="M740 {y}H474" stroke="{TL}" stroke-width="2.5" stroke-dasharray="2 5" stroke-linecap="round"/>')
-add(chip(615,555,215,"Private endpoint connections",TL,size=12.5) if False else "")
-add(arr("M740 815H490","net")+chip2(615,788,215,"VNet injection","public endpoint off",BL,size=12))
-add(t(560,858,"",1))
-# externals
-add(card(1590,415,290,80,"law",[("Shared log-management",1),("Central Log Analytics",0)],BLF,BL,36,ls=22,sz=(16,14)))
-add(arr("M1470 455H1590","tel"))
-add(t(1535,478,"",1))
-add(card(1590,775,290,80,"mi",[("Shared id-sqlmi-directory",1),("Directory identity",0)],BLF,BL,36,ls=22,sz=(16,14)))
-add(arr("M1120 815H1590","id"))
-add(chip(1300,792,200,"SQL MI directory identity",PU,size=12.5))
-add(chip(1530,432,112,"Workspace-based",SL,size=11.5))
-add(t(1590,560,"Ownership vs attachment",15,"700",GR)+t(1590,584,"PE resources belong to",14,fill=GR)+t(1590,604,"rg-university; only their NICs",14,fill=GR)+t(1590,624,"occupy snet-pe in rg-spoke.",14,fill=GR))
-add(box(30,900,1860,112,AMF,AMB,sw=2))
-notes=["No new VNet, subnet, NSG, route table or private DNS zone in C5","C5 deploys the platform and a placeholder image; the modernized app goes live in C7","Application Insights public ingestion and query: Entra-authenticated","ACR trusted-services bypass: placeholder import only; public network access stays off"]
-for i,s in enumerate(notes): add(t(50+(i%2)*930,933+(i//2)*40,"\u2022 "+s,16.5,mw=900))
-finish("diagram-08-archetype-placement","The CoE archetype consumes the vended network")
+"""Generate the C5 archetype placement diagram in AAC style."""
 
+import os
+import sys
+from pathlib import Path
+
+root = os.environ.get("APEX_DIAGRAMS_ROOT") or os.environ.get("APEX_PLUGIN_ROOT") or os.environ.get("PLUGIN_ROOT")
+copilot_home = Path(os.environ.get("COPILOT_HOME", Path.home() / ".copilot"))
+repo = Path(__file__).resolve().parents[3]
+candidates = [
+    *(
+        [
+            Path(root) / "skills" / "apex-python-diagrams" / "scripts",
+            Path(root) / "plugins" / "apex-diagrams" / "skills" / "apex-python-diagrams" / "scripts",
+            Path(root).parent / "apex-diagrams" / "skills" / "apex-python-diagrams" / "scripts",
+        ]
+        if root else []
+    ),
+    *sorted((copilot_home / "installed-plugins").glob("*/apex-diagrams/skills/apex-python-diagrams/scripts")),
+    *sorted((Path.home() / ".copilot" / "installed-plugins").glob("*/apex-diagrams/skills/apex-python-diagrams/scripts")),
+    repo / "plugins" / "apex-diagrams" / "skills" / "apex-python-diagrams" / "scripts",
+    repo / ".github" / "skills" / "apex-python-diagrams" / "scripts",
+]
+scripts = next((path for path in candidates if (path / "dlib.py").is_file()), None)
+if scripts is None:
+    raise SystemExit("APEX diagrams skill not found.")
+sys.path.insert(0, str(scripts))
+
+from dlib import add, dataflow_key, finish, flow, reset, tile, zone
+
+
+reset()
+
+add(zone(
+    30, 82, 1860, 720,
+    "Member workload subscription",
+    kind="sub", zone_id="sub-member",
+    subtitle="Vended spoke and C5 workload scope",
+))
+
+add(zone(
+    60, 150, 520, 650,
+    "rg-spoke",
+    kind="rg", zone_id="rg-spoke", parent_id="sub-member",
+    subtitle="Existing network created by vending in Step 4",
+))
+add(zone(
+    85, 210, 470, 280,
+    "vnet-spoke",
+    kind="vnet", zone_id="vnet-spoke", parent_id="rg-spoke",
+    subtitle="10.20.<n>.0/24",
+))
+add(zone(
+    105, 260, 430, 62,
+    "snet-app  10.20.<n>.0/26",
+    kind="subnet", zone_id="snet-app", parent_id="vnet-spoke",
+    subtitle="Microsoft.Web/serverFarms delegation",
+))
+add(zone(
+    105, 332, 430, 82,
+    "snet-pe  10.20.<n>.64/26",
+    kind="subnet", zone_id="snet-pe", parent_id="vnet-spoke",
+))
+add(zone(
+    105, 424, 430, 62,
+    "snet-sqlmi  10.20.<n>.128/26",
+    kind="subnet", zone_id="snet-sqlmi", parent_id="vnet-spoke",
+    subtitle="Microsoft.Sql/managedInstances delegation",
+))
+add(tile(180, 530, "pe", "Private endpoint", node_id="pe-acr", parent_id="rg-spoke", sublabel="pe-acr", max_w=170))
+add(tile(320, 530, "pe", "Private endpoint", node_id="pe-blob", parent_id="rg-spoke", sublabel="pe-blob", max_w=170))
+add(tile(460, 530, "pe", "Private endpoint", node_id="pe-sb", parent_id="rg-spoke", sublabel="pe-sb", max_w=170))
+add(tile(180, 660, "pe", "Private endpoint", node_id="pe-kv", parent_id="rg-spoke", sublabel="pe-kv", max_w=170))
+add(tile(320, 660, "kv", "Key Vault", node_id="kv-owned", parent_id="rg-spoke", sublabel="Public access disabled", max_w=170))
+
+add(zone(
+    620, 150, 1240, 650,
+    "rg-university-<suffix>",
+    kind="rg", zone_id="rg-university", parent_id="sub-member",
+    subtitle="C5 deploys this resource group and workload resources",
+))
+
+add(tile(790, 275, "app", "App Service", node_id="app", parent_id="rg-university", sublabel="Linux P0v3; public HTTPS", max_w=220))
+add(tile(790, 430, "acr", "ACR Premium", node_id="acr", parent_id="rg-university", sublabel="Public access disabled", max_w=220))
+add(tile(790, 585, "blob", "Blob Storage", node_id="blob", parent_id="rg-university", sublabel="teaching-materials", max_w=220))
+add(tile(790, 720, "sb", "Service Bus Premium", node_id="sb", parent_id="rg-university", sublabel="queue notifications", max_w=220))
+
+add(tile(1120, 275, "asp", "App Service plan", node_id="asp", parent_id="rg-university", sublabel="Linux P0v3", max_w=220))
+add(tile(1120, 430, "kv", "Key Vault", node_id="kv", parent_id="rg-university", sublabel="Secret written in C7", max_w=220))
+add(tile(1120, 585, "sqlmi", "SQL Managed Instance", node_id="sqlmi", parent_id="rg-university", sublabel="GP_Gen5; 4 vCores", max_w=220))
+add(tile(1120, 720, "ai", "Application Insights", node_id="ai", parent_id="rg-university", sublabel="Workspace-based", max_w=220))
+
+add(tile(1450, 275, "mi", "App UAMI", node_id="app-identity", parent_id="rg-university", sublabel="id-university-<suffix>", max_w=220))
+add(zone(
+    620, 820, 1240, 92, "Shared services (existing)",
+    kind="sub", zone_id="shared-services",
+    subtitle="Foundation-owned references",
+))
+add(tile(1450, 848, "law", "Central Log Analytics", node_id="law", parent_id="shared-services", sublabel="log-management", max_w=220))
+add(tile(1120, 848, "mi", "SQL MI directory identity", node_id="directory-identity", parent_id="shared-services", sublabel="id-sqlmi-directory", max_w=220))
+
+add(flow([(535, 300), (610, 300), (610, 275), (762, 275)], step=1, style="private", source_id="snet-app", target_id="app", label="VNet integration"))
+add(flow([(535, 366), (575, 366), (575, 430), (762, 430)], step=2, style="private", source_id="snet-pe", target_id="acr", label="Private endpoint"))
+add(flow([(535, 366), (575, 366), (575, 585), (762, 585)], step=3, style="private", source_id="snet-pe", target_id="blob"))
+add(flow([(535, 366), (600, 366), (600, 720), (762, 720)], step=4, style="private", source_id="snet-pe", target_id="sb"))
+add(flow([(535, 366), (605, 366), (605, 390), (1030, 390), (1030, 430), (1092, 430)], step=5, style="private", source_id="snet-pe", target_id="kv"))
+add(flow([(535, 455), (590, 455), (590, 670), (1015, 670), (1015, 585), (1092, 585)], step=6, style="private", source_id="snet-sqlmi", target_id="sqlmi"))
+add(flow([(818, 275), (950, 275), (950, 205), (1300, 205), (1300, 275), (1422, 275)], step=7, style="sync", source_id="app", target_id="app-identity"))
+add(flow([(1148, 585), (1280, 585), (1280, 848), (1148, 848)], step=8, style="sync", source_id="sqlmi", target_id="directory-identity"))
+add(flow([(1148, 720), (1255, 720), (1255, 785), (1780, 785), (1780, 848), (1478, 848)], step=9, style="sync", source_id="ai", target_id="law"))
+
+add(dataflow_key(
+    30, 924, 1860,
+    [
+        (1, "The App Service app integrates with snet-app."),
+        (2, "ACR private endpoint is attached in snet-pe."),
+        (3, "Blob private endpoint is attached in snet-pe."),
+        (4, "Service Bus private endpoint is attached in snet-pe."),
+        (5, "Key Vault private endpoint is attached in snet-pe."),
+        (6, "SQL MI is injected into snet-sqlmi."),
+        (7, "App UAMI: AZURE_CLIENT_ID, data and pull."),
+        (8, "The separate shared directory identity serves SQL MI lookup."),
+        (9, "Application Insights uses the central workspace."),
+    ],
+    title="C5 placement and relationships (numbered arrows; not all traffic is private)",
+    cols=4,
+))
+
+out = Path(os.environ.get("DIAGRAM_OUT", "diagram-out"))
+finish(
+    "diagram-08-archetype-placement",
+    "CoE archetype placement in the vended spoke",
+    out_dir=out,
+    footer="Partner Modernization Factory | C5",
+    description="C5 consumes existing vended subnets and private endpoint resources; no new spoke network is created.",
+    style="aac",
+)
