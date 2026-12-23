@@ -41,6 +41,7 @@ each member keeps evidence in `factory/evidence/` of their own repo. The readine
 
 ## Rules that apply everywhere
 
+- **Security review scope:** by default, security reviews, audits and vulnerability scans exclude `app/**`, including dependency and code-scanning alerts whose manifest or code path is there, unless the user explicitly expands scope. This does not exempt any file from secret/GUID hygiene: scan every changed file, including `app/**`, and treat actual credentials or secrets as actionable.
 - **No identifiers in the public repo, its logs or PR bodies.** Tenant, subscription, object, client and resource IDs,
   budget addresses and real public IPs stay in gitignored `.local/` files and GitHub environment **secrets**. Use
   placeholders such as `<subscription-id>`. A public repo's Actions logs are public, and they print variables: never put an
